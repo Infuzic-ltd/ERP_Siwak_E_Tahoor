@@ -52,7 +52,7 @@
   <div class="col-sm-6 col-xl-3"><div class="card kpi"><h6>Overdue Invoices</h6><div class="val">{{ overdue_invoices }}</div>
     <div class="sub"><a href="{% url 'invoice_list' %}?payment_status=UNPAID">Follow up</a></div><div class="ico ico-red"><i class="bi bi-alarm"></i></div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="card kpi"><h6>USD → PKR (today)</h6><div class="val">{% if usd %}{{ usd.rate|floatformat:"2g" }}{% else %}—{% endif %}</div>
-    <div class="sub">{% if usd %}{{ usd.get_source_display }} · {{ usd.date|date:"d M" }}{% else %}No rate yet{% endif %}</div><div class="ico ico-purple"><i class="bi bi-currency-exchange"></i></div></div></div>
+    <div class="sub">{% if usd %}{{ usd.get_source_display }} · {{ usd.date|date:"d M" }}{% else %}No rate yet{% endif %}{% if perms.core.add_exchangerate %} · <a href="{% url 'exchange_rate_create' %}?currency=USD">Change</a>{% endif %}</div><div class="ico ico-purple"><i class="bi bi-currency-exchange"></i></div></div></div>
 </div>
 {% endif %}
 

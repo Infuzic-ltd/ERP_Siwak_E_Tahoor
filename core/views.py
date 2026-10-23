@@ -4,13 +4,15 @@ from django.contrib.auth.models import Group
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.utils import timezone
 from django.views import View
+from django.views.generic import FormView
 
 from .exceptions import BusinessRuleError
-from .forms import CompanySettingsForm, CompanyUserForm, ExchangeRateForm
-from .mixins import ScopedCreateView, ScopedListView, ScopedPermissionMixin
-from .models import ExchangeRate, UserProfile
-from .rates import fetch_market_rates, store_rates
+from .forms import CompanySettingsForm, CompanyUserForm, ExchangeRateEditForm, ExchangeRateForm
+from .mixins import PageMetaMixin, ScopedListView, ScopedPermissionMixin, ScopedUpdateView
+from .models import ExchangeRate, RateSource, UserProfile
+from .rates import fetch_market_rates, latest_rate, set_manual_rate, store_rates
 from .roles import ROLE_NAMES
 from .tables import Column
 
@@ -110,23 +112,75 @@ class ExchangeRateListView(ScopedListView):
     template_name = "core/exchange_rate_list.html"
     create_url_name = "exchange_rate_create"
     create_permission = "core.add_exchangerate"
-    create_label = "Add Rate"
+    create_label = "Set Rate"
+    select_related = ("created_by",)
     columns = (
         Column("Date", "date", "date"),
         Column("Currency", "currency"),
         Column("Rate (PKR)", "rate", align="end"),
         Column("Source", "get_source_display"),
+        Column("Last changed", "updated_at", "datetime"),
     )
     status_field = "currency"
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["today"] = timezone.localdate()
+        return context
 
-class ExchangeRateCreateView(ScopedCreateView):
-    model = ExchangeRate
-    form_class = ExchangeRateForm
+
+class ExchangeRateSetView(ScopedPermissionMixin, PageMetaMixin, FormView):
+    """Define a rate yourself; it replaces any auto-fetched rate for that day."""
+
     permission_required = "core.add_exchangerate"
-    title = "Add Exchange Rate"
+    form_class = ExchangeRateForm
+    template_name = "core/generic_form.html"
+    title = "Set Exchange Rate"
+    back_url_name = "exchange_rate_list"
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["company"] = self.request.company
+        return kwargs
+
+    def get_initial(self):
+        currency = self.request.GET.get("currency", "USD")
+        current = latest_rate(self.request.company, currency)
+        return {"currency": currency, "date": timezone.localdate(), "rate": current.rate if current else None}
+
+    def form_valid(self, form):
+        data = form.cleaned_data
+        try:
+            _, created = set_manual_rate(
+                self.request.company, data["currency"], data["date"], data["rate"], self.request.user
+            )
+        except BusinessRuleError as exc:
+            form.add_error(None, str(exc))
+            return self.form_invalid(form)
+        action = "set" if created else "updated"
+        messages.success(
+            self.request,
+            f"{data['currency']} rate for {data['date']:%d %b %Y} {action} to {data['rate']} PKR. "
+            "Already confirmed orders and invoices keep their locked rate.",
+        )
+        return redirect("exchange_rate_list")
+
+
+class ExchangeRateUpdateView(ScopedUpdateView):
+    model = ExchangeRate
+    form_class = ExchangeRateEditForm
+    permission_required = "core.change_exchangerate"
     success_url = reverse_lazy("exchange_rate_list")
     back_url_name = "exchange_rate_list"
+    success_message = "Rate updated. Already confirmed orders and invoices keep their locked rate."
+
+    def get_title(self):
+        return f"Edit {self.object.currency} rate for {self.object.date:%d %b %Y}"
+
+    def form_valid(self, form):
+        # An edited rate is the user's own number; the daily auto-fetch must not overwrite it.
+        form.instance.source = RateSource.MANUAL
+        return super().form_valid(form)
 
 
 class FetchExchangeRatesView(ScopedPermissionMixin, View):

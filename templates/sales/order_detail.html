@@ -43,9 +43,9 @@
 
 <div class="card mb-3"><div class="card-body dl-grid">
   <div><small>Currency</small><span>{{ object.currency }}</span></div>
-  <div><small>Exchange rate</small><span>{% if object.exchange_rate %}1 {{ object.currency }} = {{ object.exchange_rate }} PKR {% if object.confirmed_at %}<i class="bi bi-lock-fill text-success" title="Locked on confirmation"></i>{% endif %}{% else %}Set on confirmation{% endif %}</span></div>
+  <div><small>Exchange rate</small><span>{% if object.exchange_rate %}1 {{ object.currency }} = {{ object.exchange_rate }} PKR {% if object.confirmed_at %}<i class="bi bi-lock-fill text-success" title="Locked on confirmation"></i>{% endif %}{% elif rate_preview %}1 {{ object.currency }} = {{ rate_preview }} PKR <span class="small text-muted">(locks on confirmation{% if perms.core.add_exchangerate %} · <a href="{% url 'exchange_rate_create' %}?currency={{ object.currency }}">change</a>{% endif %})</span>{% else %}<span class="text-danger">No {{ object.currency }} rate yet</span>{% if perms.core.add_exchangerate %} · <a href="{% url 'exchange_rate_create' %}?currency={{ object.currency }}">set rate</a>{% endif %}{% endif %}</span></div>
   <div><small>Total</small><span class="fw-semibold">{{ object.total|money:object.currency }}</span></div>
-  <div><small>Total (PKR)</small><span>{{ object.total_pkr|pkr }}</span></div>
+  <div><small>Total (PKR)</small><span>{% if object.exchange_rate %}{{ object.total_pkr|pkr }}{% elif rate_preview %}≈ {{ object.total|multiply:rate_preview|pkr }}{% else %}—{% endif %}</span></div>
   <div><small>Expected delivery</small><span>{{ object.expected_delivery_date|date:"d M Y"|default:"—" }}</span></div>
   <div><small>Customer ref</small><span>{{ object.customer_reference|default:"—" }}</span></div>
   <div><small>Incoterm</small><span>{{ object.incoterm|default:"—" }}</span></div>

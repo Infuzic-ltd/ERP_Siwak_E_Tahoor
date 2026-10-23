@@ -2,6 +2,7 @@ import urllib.parse
 from decimal import Decimal, InvalidOperation
 
 from django import template
+from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
 
@@ -165,6 +166,8 @@ def cell(obj, column):
         text = qty(value)
     elif column.fmt == "date":
         text = date_format(value, "d M Y") if value else "—"
+    elif column.fmt == "datetime":
+        text = date_format(timezone.localtime(value), "d M Y H:i") if value else "—"
     elif column.fmt == "bool":
         return format_html('<i class="bi {}"></i>', "bi-check-circle-fill text-success" if value else "bi-dash text-muted")
     elif column.fmt == "badge":

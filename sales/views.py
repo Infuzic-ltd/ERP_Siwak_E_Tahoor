@@ -57,12 +57,9 @@ class SalesOrderFormView(DocumentFormView):
         return {"item_prices": item_price_map(items), "price_mode": "sale"}
 
     def after_save(self, order):
+        # The rate is deliberately left blank on drafts: confirmation locks the rate of the order
+        # date as it stands then, so a rate the user corrects in the meantime is the one used.
         services.recalculate_total(order)
-        if order.exchange_rate is None:
-            try:
-                services.fill_exchange_rate(order)
-            except BusinessRuleError:
-                pass  # rate can be added later; confirmation will insist on it
 
 
 class SalesOrderUpdateView(SalesOrderFormView):
@@ -81,6 +78,11 @@ class SalesOrderDetailView(ScopedDetailView):
         context = super().get_context_data(**kwargs)
         order = self.object
         context["lines"] = order.lines.select_related("item")
+        if order.exchange_rate is None:
+            try:
+                context["rate_preview"] = get_rate(order.company, order.currency, order.order_date)
+            except BusinessRuleError:
+                context["rate_preview"] = None
         if order.status not in (SalesOrderStatus.DELIVERED, SalesOrderStatus.CANCELLED):
             context["analysis"] = services.requirement_analysis(order)
         context["deliveries"] = order.deliveries.select_related("warehouse", "invoice")

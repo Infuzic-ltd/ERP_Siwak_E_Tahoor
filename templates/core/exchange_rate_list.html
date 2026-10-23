@@ -1,4 +1,5 @@
 {% extends "core/generic_list.html" %}
+{% load erp_tags %}
 {% block list_actions %}
   {% if perms.core.add_exchangerate %}
   <form method="post" action="{% url 'exchange_rate_fetch' %}">{% csrf_token %}
@@ -7,8 +8,35 @@
   {% endif %}
 {% endblock %}
 {% block before_table %}
+{% if perms.core.add_exchangerate %}
+<div class="card mb-3">
+  <div class="card-header">Set USD rate yourself
+    <span class="small text-muted fw-normal">Current: {% if usd_rate %}1 USD = {{ usd_rate.rate|floatformat:"4g" }} PKR ({{ usd_rate.get_source_display }}, {{ usd_rate.date|date:"d M Y" }}){% else %}not set{% endif %}</span>
+  </div>
+  <div class="card-body">
+    <form method="post" action="{% url 'exchange_rate_create' %}" class="row g-2 align-items-end">
+      {% csrf_token %}
+      <input type="hidden" name="currency" value="USD">
+      <div class="col-sm-4 col-lg-3">
+        <label class="form-label mb-1 small" for="quick-date">Date</label>
+        <input type="date" id="quick-date" name="date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" class="form-control form-control-sm" required>
+      </div>
+      <div class="col-sm-4 col-lg-3">
+        <label class="form-label mb-1 small" for="quick-rate">1 USD = ? PKR</label>
+        <input type="number" id="quick-rate" name="rate" step="0.0001" min="0.0001" value="{{ usd_rate.rate|default_if_none:''|stringformat:'s' }}" class="form-control form-control-sm" required>
+      </div>
+      <div class="col-sm-4 col-lg-3">
+        <button class="btn btn-primary btn-sm w-100"><i class="bi bi-check2 me-1"></i>Save USD rate</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
 <div class="note-bar mb-3"><i class="bi bi-info-circle me-1"></i>
-  Orders use the rate of their order date and lock it on confirmation, so later rate changes never alter an invoice.
-  Rates are fetched automatically every day by <code>run_daily_jobs</code>; a manual rate for a day always wins.
+  A rate you set or edit is marked <b>Manual</b> and is never replaced by the daily auto-fetch.
+  Orders use the rate of their order date and lock it on confirmation, so changing a rate later never alters
+  confirmed orders, invoices or payments. Draft orders pick up the rate when they are confirmed.
 </div>
 {% endblock %}
+{% block extra_head_cells %}{% if perms.core.change_exchangerate %}<th></th>{% endif %}{% endblock %}
+{% block extra_cells %}{% if perms.core.change_exchangerate %}<td class="text-end"><a href="{% url 'exchange_rate_edit' obj.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1"></i>Edit</a></td>{% endif %}{% endblock %}

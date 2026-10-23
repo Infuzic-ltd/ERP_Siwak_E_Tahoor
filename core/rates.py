@@ -33,6 +33,25 @@ def get_rate(company, currency, on_date=None):
     return rate
 
 
+def set_manual_rate(company, currency, date, rate, user=None):
+    """Create or overwrite the rate for one day, marked MANUAL.
+
+    The daily auto-fetch never replaces a manual rate, and documents that
+    already locked a rate (confirmed orders, invoices, payments) keep it.
+    """
+    if currency == BASE_CURRENCY:
+        raise BusinessRuleError("PKR is the base currency; its rate is always 1.")
+    if rate is None or rate <= 0:
+        raise BusinessRuleError("Rate must be greater than zero.")
+    return ExchangeRate.objects.update_or_create(
+        company=company,
+        date=date,
+        currency=currency,
+        defaults={"rate": rate, "source": RateSource.MANUAL},
+        create_defaults={"rate": rate, "source": RateSource.MANUAL, "created_by": user},
+    )
+
+
 def latest_rate(company, currency):
     """Most recent ExchangeRate row for ``currency`` (or None). One indexed query."""
     return ExchangeRate.objects.filter(company=company, currency=currency).order_by("-date").first()

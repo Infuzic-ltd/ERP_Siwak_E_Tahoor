@@ -36,13 +36,6 @@ def recalculate_total(order):
     order.save(update_fields=["total", "updated_at"])
 
 
-def fill_exchange_rate(order):
-    """Use the order-date rate when the user left it blank (rate is per day the order was received)."""
-    if order.exchange_rate is None:
-        order.exchange_rate = get_rate(order.company, order.currency, order.order_date)
-        order.save(update_fields=["exchange_rate", "updated_at"])
-
-
 def customer_receivable_pkr(customer):
     totals = LedgerEntry.objects.filter(company_id=customer.company_id, customer=customer).aggregate(
         debit=Sum("debit_pkr"), credit=Sum("credit_pkr")

@@ -5,11 +5,13 @@ from django.test import TestCase
 from django.urls import reverse
 
 from core.exceptions import BusinessRuleError
+from core.models import ExchangeRate, RateSource
 from core.numbering import next_number
 from core.rates import get_rate, store_rates
 from core.testing import ErpWorld
 from core.utils import add_months
-from sales.models import SalesOrder
+from sales.models import SalesOrder, SalesOrderLine
+from sales.services import confirm_order
 
 
 class UtilityTests(TestCase):
@@ -46,6 +48,62 @@ class ExchangeRateTests(TestCase):
         self.assertEqual(saved, 1)  # today's USD was entered manually
         self.assertEqual(get_rate(self.world.company, "USD"), Decimal("278.4500"))
         self.assertEqual(get_rate(self.world.company, "GBP"), Decimal("350"))
+
+
+class UserDefinedRateTests(TestCase):
+    """The user can set or edit the USD rate; locked documents are never affected."""
+
+    def setUp(self):
+        self.w = ErpWorld()
+        self.client.login(username="admin", password="pass-12345")
+
+    def set_rate(self, rate, date=None, currency="USD"):
+        return self.client.post(reverse("exchange_rate_create"),
+                                {"currency": currency, "date": date or self.w.today, "rate": rate})
+
+    def test_set_rate_overwrites_auto_fetched_rate_for_same_day(self):
+        store_rates(self.w.company, {"GBP": Decimal("350")})
+        response = self.set_rate("355.5", currency="GBP")
+        self.assertRedirects(response, reverse("exchange_rate_list"))
+        rate = ExchangeRate.objects.get(company=self.w.company, currency="GBP", date=self.w.today)
+        self.assertEqual((rate.rate, rate.source), (Decimal("355.5000"), RateSource.MANUAL))
+        store_rates(self.w.company, {"GBP": Decimal("360")})  # next daily auto-fetch
+        self.assertEqual(get_rate(self.w.company, "GBP"), Decimal("355.5000"))
+
+    def test_edit_rate_keeps_confirmed_orders_locked(self):
+        confirmed = SalesOrder.objects.create(company=self.w.company, customer=self.w.customer, currency="USD")
+        SalesOrderLine.objects.create(order=confirmed, item=self.w.product, quantity=1, unit_price=24)
+        confirm_order(confirmed, self.w.user)
+        draft = SalesOrder.objects.create(company=self.w.company, customer=self.w.customer, currency="USD")
+        SalesOrderLine.objects.create(order=draft, item=self.w.product, quantity=1, unit_price=24)
+
+        today_rate = ExchangeRate.objects.get(company=self.w.company, currency="USD", date=self.w.today)
+        self.client.post(reverse("exchange_rate_edit", args=[today_rate.pk]), {"rate": "281"})
+        today_rate.refresh_from_db()
+        self.assertEqual(today_rate.rate, Decimal("281.0000"))
+
+        confirmed.refresh_from_db()
+        self.assertEqual(confirmed.exchange_rate, Decimal("278.4500"))
+        draft, _ = confirm_order(draft, self.w.user)
+        self.assertEqual(draft.exchange_rate, Decimal("281.0000"))
+
+    def test_invalid_rates_are_rejected(self):
+        self.assertEqual(self.set_rate("0").status_code, 200)
+        self.assertEqual(self.set_rate("280", date=self.w.today + datetime.timedelta(days=1)).status_code, 200)
+        self.assertEqual(self.set_rate("280", currency="PKR").status_code, 200)
+        self.assertEqual(get_rate(self.w.company, "USD"), Decimal("278.4500"))
+
+    def test_other_company_rate_cannot_be_edited(self):
+        other = ErpWorld("Other", "other")
+        foreign = ExchangeRate.objects.filter(company=other.company).first()
+        response = self.client.post(reverse("exchange_rate_edit", args=[foreign.pk]), {"rate": "1"})
+        self.assertEqual(response.status_code, 404)
+
+    def test_sales_role_can_view_but_not_change_rates(self):
+        ErpWorld("Sales Co", "sales_user", role="Sales")
+        self.client.login(username="sales_user", password="pass-12345")
+        self.assertEqual(self.client.get(reverse("exchange_rate_list")).status_code, 200)
+        self.assertEqual(self.set_rate("300").status_code, 403)
 
 
 class TenantIsolationTests(TestCase):

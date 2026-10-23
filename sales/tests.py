@@ -138,4 +138,6 @@ class SalesFlowTests(TestCase):
         order = SalesOrder.objects.get()
         self.assertRedirects(response, order.get_absolute_url())
         self.assertEqual(order.total, Decimal("240.00"))
+        self.assertIsNone(order.exchange_rate)  # drafts take the rate only when confirmed
+        order, _ = confirm_order(order, self.w.user)
         self.assertEqual(order.exchange_rate, Decimal("278.4500"))

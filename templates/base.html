@@ -107,9 +107,11 @@
       <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-label="Menu"><i class="bi bi-list"></i></button>
       <h1>{% block topbar_title %}{{ current_company.name|default:"Siwak-e-Tahoor" }} · ERP &amp; Supply Chain{% endblock %}</h1>
       <div class="ms-auto d-flex gap-2 align-items-center">
-        <div class="rate-chip optional"><i class="bi bi-currency-exchange text-success"></i>
+        <a class="rate-chip optional text-reset" title="Exchange rates"
+           href="{% if perms.core.view_exchangerate %}{% url 'exchange_rate_list' %}{% else %}#{% endif %}">
+          <i class="bi bi-currency-exchange text-success"></i>
           <div><b>USD → PKR</b>{% if usd_rate %}1 USD = {{ usd_rate.rate|floatformat:"2g" }} PKR{% else %}No rate yet{% endif %}</div>
-        </div>
+        </a>
         <div class="avatar" title="{{ user.username }}" style="width:32px;height:32px;font-size:12px">{{ user|initials }}</div>
       </div>
     </header>

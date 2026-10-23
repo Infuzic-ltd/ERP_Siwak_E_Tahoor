@@ -5,7 +5,7 @@ from dataclasses import dataclass
 class Column:
     """Declarative column for the generic list template.
 
-    fmt: "" | "money" (uses row.currency) | "pkr" | "qty" | "date" | "badge" | "bool"
+    fmt: "" | "money" (uses row.currency) | "pkr" | "qty" | "date" | "datetime" | "badge" | "bool"
     """
 
     label: str

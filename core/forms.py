@@ -3,7 +3,9 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.contrib.auth.password_validation import validate_password
 from django.db.models import Q
+from django.utils import timezone
 
+from .currency import CURRENCY_CHOICES, FOREIGN_CURRENCIES
 from .models import Company, ExchangeRate
 from .roles import ROLE_NAMES
 
@@ -93,25 +95,40 @@ class CompanySettingsForm(CompanyScopedModelForm):
         widgets = {"address": forms.Textarea, "bank_details": forms.Textarea, "invoice_terms": forms.Textarea}
 
 
-class ExchangeRateForm(CompanyScopedModelForm):
+def validate_positive_rate(rate):
+    if rate is not None and rate <= 0:
+        raise forms.ValidationError("Rate must be greater than zero.")
+    return rate
+
+
+class ExchangeRateForm(ErpForm):
+    """Set the rate for a day. An existing rate for that day (auto or manual) is overwritten."""
+
+    date = forms.DateField()
+    currency = forms.ChoiceField(choices=[(code, label) for code, label in CURRENCY_CHOICES if code in FOREIGN_CURRENCIES])
+    rate = forms.DecimalField(
+        label="Rate (PKR per 1 unit)", max_digits=14, decimal_places=4, help_text="e.g. 278.45 for 1 USD"
+    )
+
+    def clean_rate(self):
+        return validate_positive_rate(self.cleaned_data["rate"])
+
+    def clean_date(self):
+        date = self.cleaned_data["date"]
+        # A future-dated rate would become the "latest" rate and silently apply to today's orders.
+        if date > timezone.localdate():
+            raise forms.ValidationError("Rates cannot be set for a future date.")
+        return date
+
+
+class ExchangeRateEditForm(CompanyScopedModelForm):
     class Meta:
         model = ExchangeRate
-        fields = ["date", "currency", "rate"]
+        fields = ["rate"]
+        labels = {"rate": "Rate (PKR per 1 unit)"}
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["currency"].choices = [c for c in self.fields["currency"].choices if c[0] != "PKR"]
-
-    def clean(self):
-        cleaned = super().clean()
-        if cleaned.get("rate") is not None and cleaned["rate"] <= 0:
-            self.add_error("rate", "Rate must be greater than zero.")
-        exists = ExchangeRate.objects.filter(
-            company=self.company, date=cleaned.get("date"), currency=cleaned.get("currency")
-        ).exclude(pk=self.instance.pk)
-        if exists.exists():
-            self.add_error("date", "A rate for this currency and date already exists.")
-        return cleaned
+    def clean_rate(self):
+        return validate_positive_rate(self.cleaned_data["rate"])
 
 
 class CompanyUserForm(ErpForm):
