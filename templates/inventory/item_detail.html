@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block page_title %}{{ object.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2>{{ object.name }}</h2><div class="meta">{{ object.sku }} · {{ object.get_category_display }} · {{ object.get_unit_display }}{% if not object.is_active %} · <span class="text-danger">Inactive</span>{% endif %}</div></div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if perms.inventory.adjust_stock %}<a href="{% url 'stock_adjust' %}?item={{ object.pk }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-sliders me-1"></i>Adjust stock</a>{% endif %}
+    {% if active_bom and perms.production.add_productionorder %}<a href="{% url 'production_order_create' %}?product={{ object.pk }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-gear me-1"></i>Produce</a>{% endif %}
+    {% if perms.inventory.change_item %}<a href="{% url 'item_edit' object.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3"><div class="card kpi"><h6>On hand</h6><div class="val">{{ on_hand|qty }}</div><div class="sub">{{ object.get_unit_display }}</div><div class="ico ico-green"><i class="bi bi-box"></i></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card kpi"><h6>Usable (not expired/blocked)</h6><div class="val">{{ available|qty }}</div><div class="sub">Reorder level {{ object.reorder_level|qty }}</div><div class="ico ico-blue"><i class="bi bi-check2-circle"></i></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card kpi"><h6>Average cost</h6><div class="val">{{ object.avg_cost|pkr }}</div><div class="sub">Standard {{ object.standard_cost|pkr }}</div><div class="ico ico-purple"><i class="bi bi-tag"></i></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card kpi"><h6>Stock value</h6><div class="val">{{ stock_value|pkr }}</div><div class="sub">Sale {{ object.sale_price_pkr|pkr }} / {{ object.sale_price_usd|money:"USD" }}</div><div class="ico ico-orange"><i class="bi bi-cash"></i></div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-6"><div class="card"><div class="card-header">Stock by warehouse &amp; batch</div><div class="table-responsive"><table class="table">
+    <thead><tr><th>Warehouse</th><th>Batch</th><th>Mfg</th><th>Expiry</th><th class="num">Qty</th></tr></thead>
+    <tbody>{% for b in balances %}<tr class="{% if b.batch and not b.batch.is_usable %}row-short{% endif %}">
+      <td>{{ b.warehouse.name }}</td>
+      <td>{% if b.batch %}<a href="{{ b.batch.get_absolute_url }}">{{ b.batch.batch_no }}</a>{% else %}—{% endif %}</td>
+      <td>{{ b.batch.mfg_date|date:"d M Y"|default:"—" }}</td>
+      <td>{{ b.batch.expiry_date|date:"d M Y"|default:"—" }}{% if b.batch and not b.batch.is_usable %} <span class="badge text-bg-danger">{% if b.batch.is_blocked %}Blocked{% else %}Expired{% endif %}</span>{% endif %}</td>
+      <td class="num">{{ b.quantity|qty }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="empty">No stock.</td></tr>{% endfor %}</tbody></table></div></div>
+
+    {% if used_in_boms or active_bom %}
+    <div class="card mt-3"><div class="card-header">Bill of materials</div><div class="card-body small">
+      {% if active_bom %}<div>Made from BOM <a href="{{ active_bom.get_absolute_url }}">{{ active_bom.name }}</a>.</div>{% endif %}
+      {% for usage in used_in_boms %}<div>Used in <a href="{{ usage.bom.get_absolute_url }}">{{ usage.bom.product.name }}</a>: {{ usage.quantity|qty }} per {{ usage.bom.output_quantity|qty }}</div>{% endfor %}
+    </div></div>
+    {% endif %}
+  </div>
+  <div class="col-xl-6"><div class="card"><div class="card-header">Last 50 movements <a href="{% url 'movement_list' %}?q={{ object.sku|urlencode }}" class="btn btn-sm btn-outline-secondary">All</a></div><div class="table-responsive"><table class="table">
+    <thead><tr><th>Date</th><th>Ref</th><th>Type</th><th>Warehouse</th><th class="num">Qty</th></tr></thead>
+    <tbody>{% for m in movements %}<tr><td>{{ m.date|date:"d M Y" }}</td><td>{{ m.reference }}</td><td>{{ m.get_movement_type_display }}</td><td>{{ m.warehouse.name }}</td><td class="num {% if m.quantity < 0 %}text-short{% else %}text-ok{% endif %}">{{ m.quantity|qty }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="empty">No movements yet.</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+{% endblock %}

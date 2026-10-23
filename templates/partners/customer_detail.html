@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block page_title %}{{ object.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2>{{ object.name }}</h2><div class="meta">{{ object.code }} · {{ object.city }}{% if object.city %}, {% endif %}{{ object.country }} · {{ object.currency }}</div></div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if perms.sales.add_salesorder %}<a href="{% url 'sales_order_create' %}?customer={{ object.pk }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>New Order</a>{% endif %}
+    {% if perms.finance.add_payment %}<a href="{% url 'payment_create' %}?direction=IN" class="btn btn-sm btn-outline-primary"><i class="bi bi-cash me-1"></i>Receive Payment</a>{% endif %}
+    {% if perms.finance.view_ledgerentry %}<a href="{% url 'ledger' 'customer' object.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-journal-text me-1"></i>Ledger</a>{% endif %}
+    {% if object.whatsapp or object.phone %}<a href="{{ object.whatsapp|default:object.phone|wa_link }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success"><i class="bi bi-whatsapp"></i></a>{% endif %}
+    {% if perms.partners.change_customer %}<a href="{% url 'customer_edit' object.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8"><div class="card h-100"><div class="card-body dl-grid">
+    <div><small>Contact</small><span>{{ object.contact_person|default:"—" }}</span></div>
+    <div><small>Phone</small><span>{{ object.phone|default:"—" }}</span></div>
+    <div><small>WhatsApp</small><span>{{ object.whatsapp|default:"—" }}</span></div>
+    <div><small>Email</small><span>{{ object.email|default:"—" }}</span></div>
+    <div><small>Payment terms</small><span>{{ object.payment_terms_days }} days</span></div>
+    <div><small>Credit limit</small><span>{% if object.credit_limit %}{{ object.credit_limit|pkr }}{% else %}No limit{% endif %}</span></div>
+    <div><small>Export countries</small><span>{{ export_countries|join:", "|default:"—" }}</span></div>
+    <div><small>Address</small><span>{{ object.address|default:"—" }}</span></div>
+  </div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header">Balance due</div><div class="card-body">
+    {% for b in balances %}
+      <div class="d-flex justify-content-between"><span>{{ b.currency }}</span><b class="{% if b.balance > 0 %}text-short{% endif %}">{{ b.balance|money:b.currency }}</b></div>
+      {% if b.currency != "PKR" %}<div class="small text-muted text-end mb-2">≈ {{ b.balance_pkr|pkr }} at booked rates</div>{% endif %}
+    {% empty %}<div class="text-muted">No transactions yet.</div>{% endfor %}
+  </div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-6"><div class="card"><div class="card-header">Orders</div><div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Order</th><th>Date</th><th class="num">Total</th><th>Status</th></tr></thead>
+    <tbody>{% for o in orders %}<tr><td><a href="{{ o.get_absolute_url }}">{{ o.number }}</a></td><td>{{ o.order_date|date:"d M Y" }}</td><td class="num">{{ o.total|money:o.currency }}</td><td>{% status_badge o.status o.get_status_display %}</td></tr>
+    {% empty %}<tr><td colspan="4" class="empty">No orders.</td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-xl-6"><div class="card"><div class="card-header">Invoices</div><div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Invoice</th><th>Date</th><th class="num">Total</th><th class="num">Outstanding</th><th>Status</th></tr></thead>
+    <tbody>{% for i in invoices %}<tr><td><a href="{{ i.get_absolute_url }}">{{ i.number }}</a></td><td>{{ i.date|date:"d M Y" }}</td><td class="num">{{ i.total|money:i.currency }}</td><td class="num">{{ i.outstanding|money:i.currency }}</td><td>{% status_badge i.payment_status i.get_payment_status_display %}</td></tr>
+    {% empty %}<tr><td colspan="5" class="empty">No invoices.</td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header">Payments received</div><div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Receipt</th><th>Date</th><th>Account</th><th>Reference</th><th class="num">Amount</th></tr></thead>
+    <tbody>{% for p in payments %}<tr><td><a href="{{ p.get_absolute_url }}">{{ p.number }}</a></td><td>{{ p.date|date:"d M Y" }}</td><td>{{ p.account.name }}</td><td>{{ p.reference|default:"—" }}</td><td class="num">{{ p.amount|money:p.currency }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="empty">No payments.</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+{% endblock %}

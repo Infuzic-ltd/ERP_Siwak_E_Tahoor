@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block page_title %}{{ object.number }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2>{{ object.number }} {% status_badge object.payment_status object.get_payment_status_display %}</h2>
+    <div class="meta"><a href="{{ object.supplier.get_absolute_url }}">{{ object.supplier.name }}</a> · PO <a href="{{ object.purchase_order.get_absolute_url }}">{{ object.purchase_order.number }}</a> · {{ object.date|date:"d M Y" }}</div></div>
+  {% if object.payment_status != "PAID" and perms.finance.add_payment %}<a href="{% url 'payment_create' %}?receipt={{ object.pk }}" class="btn btn-sm btn-primary"><i class="bi bi-cash me-1"></i>Pay this bill</a>{% endif %}
+</div>
+<div class="card mb-3"><div class="card-body dl-grid">
+  <div><small>Warehouse</small><span>{{ object.warehouse.name }}</span></div>
+  <div><small>Supplier invoice</small><span>{{ object.supplier_invoice_no|default:"—" }}</span></div>
+  <div><small>Amount</small><span class="fw-semibold">{{ object.total|money:object.currency }}</span></div>
+  <div><small>Amount (PKR)</small><span>{{ object.total_pkr|pkr }}</span></div>
+  <div><small>Rate</small><span>{{ object.exchange_rate }}</span></div>
+  <div><small>Paid</small><span>{{ object.amount_paid|money:object.currency }}</span></div>
+  <div><small>Outstanding</small><span>{{ object.outstanding|money:object.currency }}</span></div>
+  <div><small>Due</small><span>{{ object.due_date|date:"d M Y"|default:"—" }}</span></div>
+</div></div>
+<div class="card mb-3"><div class="table-responsive"><table class="table">
+  <thead><tr><th>Item</th><th>Batch</th><th>Expiry</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Unit cost (PKR)</th><th class="num">Amount</th></tr></thead>
+  <tbody>{% for l in lines %}<tr><td>{{ l.item.name }}</td><td>{% if l.batch %}<a href="{{ l.batch.get_absolute_url }}">{{ l.batch.batch_no }}</a>{% else %}—{% endif %}</td><td>{{ l.batch.expiry_date|date:"d M Y"|default:"—" }}</td>
+    <td class="num">{{ l.quantity|qty }}</td><td class="num">{{ l.unit_price|money:object.currency }}</td><td class="num">{{ l.unit_cost_pkr|pkr }}</td><td class="num">{{ l.line_total|money:object.currency }}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% if payments %}<div class="card"><div class="card-header">Payments</div><table class="table"><tbody>
+  {% for p in payments %}<tr><td><a href="{{ p.get_absolute_url }}">{{ p.number }}</a></td><td>{{ p.date|date:"d M Y" }}</td><td class="num">{{ p.amount|money:p.currency }}</td><td class="num">FX {{ p.fx_gain_loss_pkr|pkr }}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+{% endblock %}

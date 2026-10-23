@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h2>{{ title }}</h2></div>
+<div class="row g-3">
+  {% for group, reports in groups.items %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card h-100"><div class="card-header">{{ group }}</div>
+      <div class="list-group list-group-flush">
+        {% for r in reports %}<a href="{% url 'report' r.slug %}" class="list-group-item list-group-item-action"><i class="bi bi-file-earmark-bar-graph me-2 text-success"></i>{{ r.title }}{% if r.description %}<div class="small text-muted ms-4">{{ r.description }}</div>{% endif %}</a>{% endfor %}
+      </div>
+    </div>
+  </div>
+  {% empty %}<div class="col-12 text-muted">No reports available for your role.</div>
+  {% endfor %}
+</div>
+{% endblock %}

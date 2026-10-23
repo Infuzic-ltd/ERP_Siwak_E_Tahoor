@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block content %}
+<div class="page-head">
+  <h2>{{ title }}</h2>
+  <a href="{% url 'user_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-person-plus me-1"></i>New User</a>
+</div>
+<div class="card">
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Username</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Last login</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for profile in profiles %}{% with u=profile.user %}
+      <tr>
+        <td class="fw-semibold">{{ u.username }}</td><td>{{ u.get_full_name|default:"—" }}</td><td>{{ u.email|default:"—" }}</td>
+        <td>{{ profile.phone|default:"—" }}</td><td>{{ u|user_role }}</td><td>{{ u.last_login|date:"d M Y H:i"|default:"Never" }}</td>
+        <td>{% if u.is_active %}{% status_badge "ACTIVE" "Active" %}{% else %}{% status_badge "CANCELLED" "Disabled" %}{% endif %}</td>
+        <td class="text-end"><a href="{% url 'user_edit' u.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a></td>
+      </tr>
+      {% endwith %}{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+<div class="card mt-3"><div class="card-body small text-muted">
+  <b>Roles:</b> Administrator (everything) · Manager (everything except users &amp; settings) · Sales · Purchase · Store (inventory, production, receiving, dispatch) · Accounts (finance &amp; financial reports).
+</div></div>
+{% endblock %}

@@ -1,0 +1,84 @@
+"""Exchange-rate lookup and the daily auto-fetch."""
+import json
+import logging
+import urllib.request
+from decimal import Decimal
+
+from django.conf import settings
+from django.utils import timezone
+
+from .currency import BASE_CURRENCY, FOREIGN_CURRENCIES, RATE_PLACES
+from .exceptions import BusinessRuleError
+from .models import ExchangeRate, RateSource
+
+logger = logging.getLogger(__name__)
+
+
+def get_rate(company, currency, on_date=None):
+    """PKR per unit of ``currency`` on ``on_date`` (latest rate on or before it)."""
+    if currency == BASE_CURRENCY:
+        return Decimal("1")
+    on_date = on_date or timezone.localdate()
+    rate = (
+        ExchangeRate.objects.filter(company=company, currency=currency, date__lte=on_date)
+        .order_by("-date")
+        .values_list("rate", flat=True)
+        .first()
+    )
+    if rate is None:
+        raise BusinessRuleError(
+            f"No {currency} exchange rate found on or before {on_date:%d %b %Y}. "
+            "Add one under Finance → Exchange Rates."
+        )
+    return rate
+
+
+def latest_rate(company, currency):
+    """Most recent ExchangeRate row for ``currency`` (or None). One indexed query."""
+    return ExchangeRate.objects.filter(company=company, currency=currency).order_by("-date").first()
+
+
+def latest_rates(company):
+    """{currency: ExchangeRate} with the most recent rate per foreign currency."""
+    result = {}
+    for currency in FOREIGN_CURRENCIES:
+        rate = latest_rate(company, currency)
+        if rate:
+            result[currency] = rate
+    return result
+
+
+def fetch_market_rates():
+    """Download today's rates. Returns {currency: PKR per unit}."""
+    request = urllib.request.Request(
+        settings.EXCHANGE_RATE_API_URL, headers={"User-Agent": "SiwakETahoorERP/1.0"}
+    )
+    with urllib.request.urlopen(request, timeout=settings.OUTBOUND_HTTP_TIMEOUT_SECONDS) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    usd_rates = payload.get("rates") or {}
+    if payload.get("base_code", "USD") != "USD" or BASE_CURRENCY not in usd_rates:
+        raise BusinessRuleError("Exchange-rate service returned an unexpected response.")
+    pkr_per_usd = Decimal(str(usd_rates[BASE_CURRENCY]))
+    rates = {}
+    for currency in FOREIGN_CURRENCIES:
+        if currency in usd_rates and usd_rates[currency]:
+            rates[currency] = (pkr_per_usd / Decimal(str(usd_rates[currency]))).quantize(RATE_PLACES)
+    return rates
+
+
+def store_rates(company, rates, on_date=None):
+    """Save rates for today. A manual rate entered for the same day is never overwritten."""
+    on_date = on_date or timezone.localdate()
+    saved = 0
+    for currency, rate in rates.items():
+        existing = ExchangeRate.objects.filter(company=company, date=on_date, currency=currency).first()
+        if existing and existing.source == RateSource.MANUAL:
+            continue
+        ExchangeRate.objects.update_or_create(
+            company=company,
+            date=on_date,
+            currency=currency,
+            defaults={"rate": rate, "source": RateSource.API},
+        )
+        saved += 1
+    return saved

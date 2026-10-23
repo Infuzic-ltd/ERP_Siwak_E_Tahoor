@@ -1,0 +1,7 @@
+Django==6.1.2
+whitenoise==6.12.0
+tzdata==2026.5
+
+# Production extras (uncomment on the server):
+# psycopg[binary]>=3.2   # PostgreSQL driver (DB_ENGINE=postgres)
+# gunicorn>=23.0         # WSGI server on Linux

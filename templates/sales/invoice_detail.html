@@ -1,0 +1,54 @@
+{% extends "print_base.html" %}
+{% load erp_tags %}
+{% block page_title %}Invoice {{ object.number }}{% endblock %}
+{% block back_url %}{% url 'invoice_list' %}{% endblock %}
+{% block doc_title %}Commercial Invoice<div class="small fw-normal text-muted text-end">{{ object.number }}<br>{{ object.date|date:"d M Y" }}</div>{% endblock %}
+{% block content %}
+<div class="no-print d-flex gap-2 mb-3 flex-wrap align-items-center">
+  {% status_badge object.payment_status object.get_payment_status_display %}
+  {% if object.is_overdue %}{% status_badge "OVERDUE" "Overdue" %}{% endif %}
+  {% if object.payment_status != "PAID" and perms.finance.add_payment %}<a href="{% url 'payment_create' %}?invoice={{ object.pk }}" class="btn btn-sm btn-primary"><i class="bi bi-cash me-1"></i>Record payment</a>{% endif %}
+  <a href="{{ object.delivery.get_absolute_url }}" class="btn btn-sm btn-outline-secondary">Packing list</a>
+  <a href="{{ object.sales_order.get_absolute_url }}" class="btn btn-sm btn-outline-secondary">Order {{ object.sales_order.number }}</a>
+  {% if object.customer.whatsapp or object.customer.phone %}<a target="_blank" rel="noopener" class="btn btn-sm btn-outline-success" href="{{ object.customer.whatsapp|default:object.customer.phone|wa_link:'Invoice '|add:object.number }}"><i class="bi bi-whatsapp me-1"></i>Share</a>{% endif %}
+</div>
+<div class="row mb-3 small">
+  <div class="col-6"><div class="text-muted">Bill to</div><b>{{ object.customer.name }}</b><br>{{ object.customer.address|linebreaksbr }}<br>{{ object.customer.city }} {{ object.customer.country }}{% if object.customer.ntn %}<br>NTN {{ object.customer.ntn }}{% endif %}</div>
+  <div class="col-6 text-end">
+    <div>Order: <b>{{ object.sales_order.number }}</b>{% if object.sales_order.customer_reference %} (your ref {{ object.sales_order.customer_reference }}){% endif %}</div>
+    <div>Delivery note: {{ object.delivery.number }}</div>
+    <div>Due date: <b>{{ object.due_date|date:"d M Y" }}</b></div>
+    {% if object.sales_order.incoterm %}<div>Incoterm: {{ object.sales_order.incoterm }}</div>{% endif %}
+    {% if object.currency != "PKR" %}<div>Exchange rate: 1 {{ object.currency }} = {{ object.exchange_rate }} PKR</div>{% endif %}
+  </div>
+</div>
+<table class="table table-bordered">
+  <thead><tr><th>#</th><th>Description</th><th>Batch no.</th><th>Mfg</th><th>Expiry</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount ({{ object.currency }})</th></tr></thead>
+  <tbody>{% for line in lines %}<tr>
+    <td>{{ forloop.counter }}</td><td>{{ line.item.name }}{% if line.item.hs_code %}<div class="small text-muted">HS {{ line.item.hs_code }}</div>{% endif %}</td>
+    <td>{{ line.batch.batch_no|default:"—" }}</td><td>{{ line.batch.mfg_date|date:"d/m/Y"|default:"—" }}</td><td>{{ line.batch.expiry_date|date:"d/m/Y"|default:"—" }}</td>
+    <td class="num">{{ line.quantity|qty }} {{ line.item.get_unit_display }}</td><td class="num">{{ line.unit_price|floatformat:"2g" }}</td><td class="num">{{ line.line_total|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+  <tfoot>
+    <tr><td colspan="7" class="num">Total</td><td class="num">{{ object.total|money:object.currency }}</td></tr>
+    {% if object.currency != "PKR" %}<tr><td colspan="7" class="num">Equivalent (PKR @ {{ object.exchange_rate }})</td><td class="num">{{ object.total_pkr|pkr }}</td></tr>{% endif %}
+    {% if object.amount_paid %}<tr><td colspan="7" class="num">Paid</td><td class="num">{{ object.amount_paid|money:object.currency }}</td></tr>
+    <tr><td colspan="7" class="num">Balance due</td><td class="num">{{ object.outstanding|money:object.currency }}</td></tr>{% endif %}
+  </tfoot>
+</table>
+{% if current_company.bank_details %}<div class="small mt-3"><b>Bank details</b><br>{{ current_company.bank_details|linebreaksbr }}</div>{% endif %}
+{% if current_company.invoice_terms %}<div class="small mt-3 text-muted">{{ current_company.invoice_terms|linebreaksbr }}</div>{% endif %}
+
+{% if perms.core.view_financial_reports %}
+<div class="no-print card mt-4"><div class="card-body small dl-grid">
+  <div><small>Revenue (PKR)</small><span>{{ object.total_pkr|pkr }}</span></div>
+  <div><small>COGS (PKR)</small><span>{{ object.cost_pkr|pkr }}</span></div>
+  <div><small>Gross profit (PKR)</small><span class="text-ok">{{ object.profit_pkr|pkr }}</span></div>
+  {% if object.currency == "USD" and usd_rate_today %}<div><small>Value at today's rate</small><span>{{ object.outstanding|multiply:usd_rate_today|pkr }} outstanding</span></div>{% endif %}
+</div></div>
+{% endif %}
+{% if payments %}
+<div class="no-print card mt-3"><div class="card-header">Payments</div><table class="table">
+  <tbody>{% for p in payments %}<tr><td><a href="{{ p.get_absolute_url }}">{{ p.number }}</a></td><td>{{ p.date|date:"d M Y" }}</td><td class="num">{{ p.amount|money:p.currency }}</td><td class="num">FX {{ p.fx_gain_loss_pkr|pkr }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h2>{{ title }}</h2>
+  <a href="{% if object %}{{ object.get_absolute_url }}{% else %}javascript:history.back(){% endif %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
+</div>
+<form method="post" novalidate>
+  {% csrf_token %}
+  <div class="card mb-3"><div class="card-body">{% include "includes/form_fields.html" %}</div></div>
+
+  <div class="card" data-line-editor data-prefix="{{ formset.prefix }}" data-price-mode="{{ price_mode|default:'' }}">
+    <div class="card-header">{{ lines_title }}
+      <button type="button" class="btn btn-sm btn-outline-primary" data-add-line><i class="bi bi-plus-lg me-1"></i>Add line</button>
+    </div>
+    {{ formset.management_form }}
+    {% if formset.non_form_errors %}
+      <div class="alert alert-danger m-3 py-2">{% for e in formset.non_form_errors %}<div>{{ e }}</div>{% endfor %}</div>
+    {% endif %}
+    <div class="table-responsive">
+      <table class="table lines-table">
+        <thead>
+          <tr>
+            {% for field in formset.empty_form.visible_fields %}{% if field.name != "DELETE" %}<th>{{ field.label }}</th>{% endif %}{% endfor %}
+            <th>Unit</th>
+            {% if price_mode %}<th class="num">Line total</th>{% endif %}
+            <th class="text-center">Remove</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in formset %}
+            {% include "includes/line_row.html" with line=line %}
+          {% endfor %}
+        </tbody>
+        {% if price_mode %}
+        <tfoot><tr><td colspan="{{ formset.empty_form.visible_fields|length }}" class="num">Total</td><td class="num" data-grand-total>0.00</td><td></td></tr></tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+  <template id="empty-line-template">{% include "includes/line_row.html" with line=formset.empty_form %}</template>
+
+  <div class="mt-3 d-flex gap-2">
+    <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Save</button>
+    <a href="{% if object %}{{ object.get_absolute_url }}{% else %}javascript:history.back(){% endif %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+{% if item_prices %}{{ item_prices|json_script:"item-prices" }}{% endif %}
+{% endblock %}

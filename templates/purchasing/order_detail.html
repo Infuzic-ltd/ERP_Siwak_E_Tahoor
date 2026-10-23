@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block page_title %}{{ object.number }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2>{{ object.number }} {% status_badge object.status object.get_status_display %}{% if object.is_overdue %} {% status_badge "OVERDUE" "Late" %}{% endif %}</h2>
+    <div class="meta"><a href="{{ object.supplier.get_absolute_url }}">{{ object.supplier.name }}</a> · {{ object.order_date|date:"d M Y" }}</div></div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{% url 'purchase_order_print' object.pk %}" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="bi bi-printer me-1"></i>Print</a>
+    {% if object.status == "DRAFT" %}
+      {% if perms.purchasing.change_purchaseorder %}<a href="{% url 'purchase_order_edit' object.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>{% endif %}
+      {% if perms.purchasing.approve_purchaseorder %}
+      <form method="post" action="{% url 'purchase_order_send' object.pk %}" data-confirm="Send this PO to the supplier and lock the rate?">{% csrf_token %}
+        <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1"></i>Send to supplier</button></form>
+      {% endif %}
+    {% endif %}
+    {% if object.can_receive and perms.purchasing.receive_purchaseorder %}<a href="{% url 'purchase_order_receive' object.pk %}" class="btn btn-sm btn-primary"><i class="bi bi-box-arrow-in-down me-1"></i>Receive goods</a>{% endif %}
+    {% if object.can_receive and perms.logistics.add_shipment %}<a href="{% url 'shipment_create' %}?purchase_order={{ object.pk }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-truck me-1"></i>Track import</a>{% endif %}
+    {% if perms.purchasing.approve_purchaseorder and not receipts %}{% if object.status == "DRAFT" or object.status == "ORDERED" %}
+      <form method="post" action="{% url 'purchase_order_cancel' object.pk %}" data-confirm="Cancel this PO?">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Cancel</button></form>
+    {% endif %}{% endif %}
+  </div>
+</div>
+<div class="card mb-3"><div class="card-body dl-grid">
+  <div><small>Currency</small><span>{{ object.currency }}</span></div>
+  <div><small>Exchange rate</small><span>{% if object.exchange_rate and object.status != "DRAFT" %}1 {{ object.currency }} = {{ object.exchange_rate }} PKR <i class="bi bi-lock-fill text-success"></i>{% elif object.exchange_rate %}{{ object.exchange_rate }}{% else %}Locked when sent{% endif %}</span></div>
+  <div><small>Total</small><span class="fw-semibold">{{ object.total|money:object.currency }}</span></div>
+  <div><small>Expected delivery</small><span>{{ object.expected_date|date:"d M Y"|default:"Order date + lead time" }}</span></div>
+  <div><small>Receive into</small><span>{{ object.warehouse.name|default:"—" }}</span></div>
+  <div><small>Supplier ref</small><span>{{ object.supplier_reference|default:"—" }}</span></div>
+  <div><small>For sales order</small><span>{% if object.sales_order %}<a href="{{ object.sales_order.get_absolute_url }}">{{ object.sales_order.number }}</a>{% else %}—{% endif %}</span></div>
+</div></div>
+<div class="card mb-3"><div class="card-header">Lines</div><div class="table-responsive"><table class="table">
+  <thead><tr><th>Item</th><th>Description</th><th class="num">Ordered</th><th class="num">Received</th><th class="num">Pending</th><th class="num">Unit price</th><th class="num">Total</th></tr></thead>
+  <tbody>{% for line in lines %}<tr><td><a href="{{ line.item.get_absolute_url }}">{{ line.item.name }}</a></td><td>{{ line.description|default:"—" }}</td><td class="num">{{ line.quantity|qty }}</td><td class="num">{{ line.received_qty|qty }}</td><td class="num">{{ line.remaining_qty|qty }}</td><td class="num">{{ line.unit_price|money:object.currency }}</td><td class="num">{{ line.line_total|money:object.currency }}</td></tr>{% endfor %}</tbody>
+  <tfoot><tr><td colspan="6" class="num">Total</td><td class="num">{{ object.total|money:object.currency }}</td></tr></tfoot>
+</table></div></div>
+<div class="row g-3">
+  <div class="col-xl-7"><div class="card"><div class="card-header">Goods receipts</div><div class="table-responsive"><table class="table">
+    <thead><tr><th>GRN</th><th>Date</th><th>Warehouse</th><th class="num">Amount</th><th>Payment</th></tr></thead>
+    <tbody>{% for r in receipts %}<tr><td><a href="{{ r.get_absolute_url }}">{{ r.number }}</a></td><td>{{ r.date|date:"d M Y" }}</td><td>{{ r.warehouse.name }}</td><td class="num">{{ r.total|money:r.currency }}</td><td>{% status_badge r.payment_status r.get_payment_status_display %}</td></tr>
+    {% empty %}<tr><td colspan="5" class="empty">Nothing received yet.</td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-xl-5"><div class="card"><div class="card-header">Import shipments</div><ul class="list-group list-group-flush small">
+    {% for s in shipments %}<li class="list-group-item"><a href="{{ s.get_absolute_url }}">{{ s.number }}</a> {{ s.container_number }} · ETA {{ s.eta|date:"d M"|default:"—" }} {% status_badge s.status s.get_status_display %}</li>
+    {% empty %}<li class="list-group-item text-muted">No shipment tracking.</li>{% endfor %}
+  </ul></div></div>
+</div>
+{% endblock %}

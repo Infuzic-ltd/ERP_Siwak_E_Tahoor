@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block content %}
+<div class="page-head"><h2>{{ title }}</h2></div>
+<div class="card">
+  <form method="get" class="filters d-flex gap-2 flex-wrap p-3 border-bottom">
+    <input type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="Batch no. or item…" style="max-width:260px">
+    <select name="state" class="form-select form-select-sm" style="max-width:240px" onchange="this.form.submit()">
+      <option value="">All batches</option>
+      <option value="in_stock" {% if state == "in_stock" %}selected{% endif %}>With stock</option>
+      <option value="expiring" {% if state == "expiring" %}selected{% endif %}>Expiring within {{ alert_days }} days</option>
+      <option value="expired" {% if state == "expired" %}selected{% endif %}>Expired</option>
+      <option value="blocked" {% if state == "blocked" %}selected{% endif %}>Blocked</option>
+    </select>
+    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i></button>
+  </form>
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Batch</th><th>Item</th><th>Mfg date</th><th>Expiry</th><th class="num">On hand</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for b in object_list %}
+      <tr><td><a href="{{ b.get_absolute_url }}" class="fw-semibold">{{ b.batch_no }}</a></td><td>{{ b.item.name }}</td>
+        <td>{{ b.mfg_date|date:"d M Y" }}</td><td>{{ b.expiry_date|date:"d M Y"|default:"—" }}</td><td class="num">{{ b.on_hand|qty }}</td>
+        <td>{% if b.is_blocked %}{% status_badge "BLOCKED" "Blocked" %}{% elif b.is_expired %}{% status_badge "EXPIRED" "Expired" %}{% elif b.days_to_expiry is not None and b.days_to_expiry <= alert_days %}{% status_badge "PENDING" "Expiring soon" %}{% else %}{% status_badge "ACTIVE" "Active" %}{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="6" class="empty">No batches.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

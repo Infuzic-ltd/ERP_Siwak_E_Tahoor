@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h2>{{ title }}</h2><div class="meta">{{ order.supplier.name }} · stock is valued at PO price × locked rate ({{ order.exchange_rate }} PKR/{{ order.currency }})</div></div>
+  <a href="{{ order.get_absolute_url }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
+</div>
+<form method="post" novalidate>{% csrf_token %}
+  <div class="card mb-3"><div class="card-body">{% include "includes/form_fields.html" %}</div></div>
+  <div class="card mb-3"><div class="card-header">Received quantities</div><div class="table-responsive"><table class="table lines-table">
+    <thead><tr><th>Item</th><th class="num">Pending</th><th style="width:130px">Received now</th><th>Batch no.</th><th>Mfg date</th><th>Expiry date</th></tr></thead>
+    <tbody>{% for row in rows %}<tr>
+      <td>{{ row.line.item.name }}<div class="small text-muted">{{ row.line.unit_price|money:order.currency }} / {{ row.line.item.get_unit_display }}</div></td>
+      <td class="num">{{ row.line.remaining_qty|qty }}</td>
+      <td><input type="number" step="any" min="0" name="qty_{{ row.line.pk }}" value="{{ row.quantity|stringformat:'s' }}" class="form-control form-control-sm"></td>
+      {% if row.line.item.track_batches %}
+        <td><input name="batch_{{ row.line.pk }}" value="{{ row.batch_no }}" class="form-control form-control-sm" placeholder="Auto if blank"></td>
+        <td><input type="date" name="mfg_{{ row.line.pk }}" value="{{ row.mfg_date|date:'Y-m-d' }}" class="form-control form-control-sm"></td>
+        <td><input type="date" name="exp_{{ row.line.pk }}" value="{{ row.expiry_date|date:'Y-m-d' }}" class="form-control form-control-sm" title="Blank = mfg + shelf life"></td>
+      {% else %}<td colspan="3" class="text-muted small">Not batch-tracked</td>{% endif %}
+    </tr>{% endfor %}</tbody>
+  </table></div></div>
+  <button class="btn btn-primary"><i class="bi bi-box-arrow-in-down me-1"></i>Post goods receipt</button>
+</form>
+{% endblock %}

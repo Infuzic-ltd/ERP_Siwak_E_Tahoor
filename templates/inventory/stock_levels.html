@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block content %}
+<div class="page-head"><h2>{{ title }}</h2><div class="meta">Total value: <b>{{ total_value|pkr }}</b></div></div>
+<div class="card">
+  <form method="get" class="filters d-flex gap-2 flex-wrap p-3 border-bottom">
+    <select name="warehouse" class="form-select form-select-sm" style="max-width:220px" onchange="this.form.submit()">
+      <option value="">All warehouses</option>
+      {% for w in warehouses %}<option value="{{ w.pk }}" {% if w == selected_warehouse %}selected{% endif %}>{{ w.name }}</option>{% endfor %}
+    </select>
+    <select name="category" class="form-select form-select-sm" style="max-width:220px" onchange="this.form.submit()">
+      <option value="">All categories</option>
+      {% for value, label in categories %}<option value="{{ value }}" {% if value == selected_category %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </form>
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>SKU</th><th>Item</th><th>Warehouse</th><th class="num">Quantity</th><th class="num">Avg cost</th><th class="num">Value (PKR)</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><td><a href="{% url 'item_detail' r.item_id %}">{{ r.item__sku }}</a></td><td>{{ r.item__name }}</td><td>{{ r.warehouse__name }}</td><td class="num">{{ r.quantity|qty }}</td><td class="num">{{ r.item__avg_cost|pkr }}</td><td class="num">{{ r.value|pkr }}</td></tr>
+    {% empty %}<tr><td colspan="6" class="empty">No stock.</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><td colspan="5" class="num">Total</td><td class="num">{{ total_value|pkr }}</td></tr></tfoot>
+  </table></div>
+</div>
+{% endblock %}

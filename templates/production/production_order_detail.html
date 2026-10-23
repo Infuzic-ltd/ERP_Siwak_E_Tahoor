@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block page_title %}{{ object.number }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2>{{ object.number }} {% status_badge object.status object.get_status_display %}</h2>
+    <div class="meta">{{ object.quantity|qty }} {{ object.product.get_unit_display }} of <a href="{{ object.product.get_absolute_url }}">{{ object.product.name }}</a> · {{ object.warehouse.name }}</div></div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if object.status == "DRAFT" %}
+      {% if perms.production.change_productionorder %}<a href="{% url 'production_order_edit' object.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>{% endif %}
+      {% if perms.production.complete_productionorder %}
+        <form method="post" action="{% url 'production_order_complete' object.pk %}" data-confirm="Consume components and add {{ object.quantity|qty }} {{ object.product.get_unit_display }} to stock?">{% csrf_token %}
+          <button class="btn btn-sm btn-primary" {% if has_shortage %}disabled title="Not enough components"{% endif %}><i class="bi bi-check2-circle me-1"></i>Complete production</button></form>
+        <form method="post" action="{% url 'production_order_cancel' object.pk %}" data-confirm="Cancel this production order?">{% csrf_token %}
+          <button class="btn btn-sm btn-outline-danger">Cancel</button></form>
+      {% endif %}
+    {% endif %}
+    {% if object.batch %}<a href="{% url 'batch_labels' object.batch.pk %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-upc me-1"></i>Box labels</a>{% endif %}
+  </div>
+</div>
+
+<div class="card mb-3"><div class="card-body dl-grid">
+  <div><small>BOM</small><span><a href="{{ object.bom.get_absolute_url }}">{{ object.bom.name }}</a></span></div>
+  <div><small>Planned date</small><span>{{ object.planned_date|date:"d M Y" }}</span></div>
+  <div><small>Completed</small><span>{{ object.completed_date|date:"d M Y"|default:"—" }}</span></div>
+  <div><small>Batch</small><span>{% if object.batch %}<a href="{{ object.batch.get_absolute_url }}">{{ object.batch.batch_no }}</a>{% else %}Assigned on completion{% endif %}</span></div>
+  <div><small>Expiry</small><span>{{ object.batch.expiry_date|date:"d M Y"|default:"—" }}</span></div>
+  <div><small>Sales order</small><span>{% if object.sales_order %}<a href="{{ object.sales_order.get_absolute_url }}">{{ object.sales_order.number }}</a>{% else %}—{% endif %}</span></div>
+  <div><small>{% if object.status == "COMPLETED" %}Actual cost{% else %}Estimated cost{% endif %}</small><span>{% if object.status == "COMPLETED" %}{{ object.total_cost|pkr }}{% else %}{{ estimated_cost|pkr }}{% endif %}</span></div>
+  <div><small>Cost per unit</small><span>{% if object.status == "COMPLETED" %}{{ object.unit_cost|pkr }}{% else %}—{% endif %}</span></div>
+</div></div>
+
+<div class="card">
+  <div class="card-header">Component requirement ({{ object.warehouse.name }})</div>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Component</th><th class="num">Required</th><th class="num">Usable stock</th><th class="num">Shortage</th><th class="num">Est. cost</th></tr></thead>
+    <tbody>{% for r in requirements %}<tr class="{% if r.shortage > 0 and object.status == 'DRAFT' %}row-short{% endif %}">
+      <td>{{ r.component.name }}</td><td class="num">{{ r.required|qty }} {{ r.component.get_unit_display }}</td><td class="num">{{ r.available|qty }}</td>
+      <td class="num {% if r.shortage > 0 %}text-short{% endif %}">{{ r.shortage|qty }}</td><td class="num">{{ r.cost|pkr }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if has_shortage and object.status == "DRAFT" %}<div class="note-bar warn m-3"><i class="bi bi-exclamation-triangle me-1"></i>Not enough usable components (expired/blocked batches are excluded). Purchase or transfer stock first.</div>{% endif %}
+</div>
+{% if object.notes %}<div class="card mt-3"><div class="card-body small">{{ object.notes|linebreaksbr }}</div></div>{% endif %}
+{% endblock %}

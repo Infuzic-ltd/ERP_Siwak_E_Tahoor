@@ -1,0 +1,13 @@
+<tr>
+  {% for field in line.visible_fields %}{% if field.name != "DELETE" %}
+    <td style="{% if field.name == 'item' or field.name == 'component' %}min-width:220px{% elif field.name == 'description' %}min-width:160px{% else %}min-width:110px{% endif %}">
+      {% if forloop.first %}{% for hidden in line.hidden_fields %}{{ hidden }}{% endfor %}{% endif %}
+      {{ field }}
+      {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </td>
+  {% endif %}{% endfor %}
+  <td class="text-muted" data-unit></td>
+  {% if price_mode %}<td class="num" data-line-total>0.00</td>{% endif %}
+  <td class="text-center">{% if line.DELETE %}{{ line.DELETE }}{% endif %}</td>
+</tr>
+{% if line.non_field_errors %}<tr><td colspan="10"><ul class="errorlist">{% for e in line.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul></td></tr>{% endif %}

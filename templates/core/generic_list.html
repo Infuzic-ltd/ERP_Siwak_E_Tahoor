@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block content %}
+<div class="page-head">
+  <h2>{{ title }}</h2>
+  <div class="d-flex gap-2 flex-wrap">
+    {% block list_actions %}{% endblock %}
+    {% if create_url %}<a href="{{ create_url }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>{{ create_label }}</a>{% endif %}
+  </div>
+</div>
+
+{% block before_table %}{% endblock %}
+
+<div class="card">
+  {% if searchable or status_choices %}
+  <form method="get" class="filters d-flex gap-2 flex-wrap p-3 border-bottom">
+    {% block extra_filters %}{% endblock %}
+    {% if searchable %}<input type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="Search…" style="max-width:260px">{% endif %}
+    {% if status_choices %}
+      <select name="{{ status_field }}" class="form-select form-select-sm" style="max-width:220px" onchange="this.form.submit()">
+        <option value="">All</option>
+        {% for value, label in status_choices %}<option value="{{ value }}" {% if value == current_status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    {% endif %}
+    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i></button>
+    {% if search_query or current_status %}<a href="?" class="btn btn-sm btn-link">Clear</a>{% endif %}
+  </form>
+  {% endif %}
+  <div class="table-responsive">
+    <table class="table table-hover">
+      <thead><tr>{% for col in columns %}<th class="{% if col.align == 'end' %}num{% endif %}">{{ col.label }}</th>{% endfor %}{% block extra_head_cells %}{% endblock %}</tr></thead>
+      <tbody>
+        {% for obj in object_list %}
+          <tr>
+            {% for col in columns %}<td class="{% if col.align == 'end' %}num{% endif %}">{% cell obj col %}</td>{% endfor %}
+            {% block extra_cells %}{% endblock %}
+          </tr>
+        {% empty %}
+          <tr><td colspan="20" class="empty">No records found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

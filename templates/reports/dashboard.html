@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block content %}
+
+{# ---------------- KPI cards ---------------- #}
+<div class="row g-3 mb-3">
+  {% if inventory_value is not None %}
+  <div class="col-sm-6 col-xl">
+    <div class="card kpi"><h6>Total Inventory Value (PKR)</h6>
+      <div class="val">{{ inventory_value|pkr }}</div><div class="sub">At weighted average cost</div>
+      <div class="ico ico-green"><i class="bi bi-box-seam"></i></div></div>
+  </div>
+  <div class="col-sm-6 col-xl">
+    <div class="card kpi"><h6>Total Inventory Value (USD)</h6>
+      <div class="val">{% if inventory_value_usd is not None %}{{ inventory_value_usd|money:"USD" }}{% else %}—{% endif %}</div>
+      <div class="sub">{% if usd %}1 USD = {{ usd.rate|floatformat:"2g" }} PKR{% else %}<a href="{% url 'exchange_rate_list' %}">Add USD rate</a>{% endif %}</div>
+      <div class="ico ico-blue"><i class="bi bi-currency-dollar"></i></div></div>
+  </div>
+  {% endif %}
+  {% if capacity %}
+  <div class="col-sm-6 col-xl">
+    <div class="card kpi"><h6>{{ bom.product.name }} Can Be Produced</h6>
+      <div class="val">{{ capacity.max_units|qty }} {{ bom.product.get_unit_display }}</div>
+      <div class="sub">As per current inventory</div>
+      <div class="ico ico-purple"><i class="bi bi-boxes"></i></div></div>
+  </div>
+  {% endif %}
+  {% if on_hold_count is not None %}
+  <div class="col-sm-6 col-xl">
+    <div class="card kpi"><h6>On Hold Orders</h6>
+      <div class="val">{{ on_hold_count }}</div>
+      <div class="sub"><a href="{% url 'sales_order_list' %}?status=ON_HOLD">View orders</a></div>
+      <div class="ico ico-orange"><i class="bi bi-clipboard-pulse"></i></div></div>
+  </div>
+  {% endif %}
+  {% if open_po_count is not None %}
+  <div class="col-sm-6 col-xl">
+    <div class="card kpi"><h6>Open Purchase Orders</h6>
+      <div class="val">{{ open_po_count }}</div>
+      <div class="sub"><a href="{% url 'purchase_order_list' %}?status=ORDERED">View POs</a></div>
+      <div class="ico ico-blue"><i class="bi bi-cart3"></i></div></div>
+  </div>
+  {% endif %}
+</div>
+
+{% if receivables is not None %}
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3"><div class="card kpi"><h6>Sales This Month</h6><div class="val">{{ month_revenue|pkr }}</div>
+    <div class="sub">Gross profit {{ month_profit|pkr }}</div><div class="ico ico-teal"><i class="bi bi-graph-up-arrow"></i></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card kpi"><h6>Receivables</h6><div class="val">{{ receivables|pkr }}</div>
+    <div class="sub"><a href="{% url 'report' 'receivables-aging' %}">Aging report</a></div><div class="ico ico-green"><i class="bi bi-cash-stack"></i></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card kpi"><h6>Overdue Invoices</h6><div class="val">{{ overdue_invoices }}</div>
+    <div class="sub"><a href="{% url 'invoice_list' %}?payment_status=UNPAID">Follow up</a></div><div class="ico ico-red"><i class="bi bi-alarm"></i></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card kpi"><h6>USD → PKR (today)</h6><div class="val">{% if usd %}{{ usd.rate|floatformat:"2g" }}{% else %}—{% endif %}</div>
+    <div class="sub">{% if usd %}{{ usd.get_source_display }} · {{ usd.date|date:"d M" }}{% else %}No rate yet{% endif %}</div><div class="ico ico-purple"><i class="bi bi-currency-exchange"></i></div></div></div>
+</div>
+{% endif %}
+
+{# ---------------- BOM + capacity ---------------- #}
+{% if bom %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">
+        <span>{{ bom.product.name }} Composition (BOM)</span>
+        <div class="d-flex gap-2">
+          {% if boms|length > 1 %}
+          <form method="get"><select name="bom" class="form-select form-select-sm" onchange="this.form.submit()">
+            {% for b in boms %}<option value="{{ b.pk }}" {% if b.pk == bom.pk %}selected{% endif %}>{{ b.product.name }}</option>{% endfor %}
+          </select></form>
+          {% endif %}
+          {% if perms.production.change_billofmaterials %}<a href="{% url 'bom_edit' bom.pk %}" class="btn btn-sm btn-outline-secondary">Edit BOM</a>{% endif %}
+        </div>
+      </div>
+      <div class="p-3">
+        <div class="small fw-semibold mb-2">{% if bom.output_quantity == 1 %}Each {{ bom.product.name }} contains{% else %}Every {{ bom.output_quantity|qty }} {{ bom.product.get_unit_display }} contain{% endif %}</div>
+        <table class="table">
+          <thead><tr><th>Component</th><th class="num">Required Qty</th></tr></thead>
+          <tbody>
+            {% for line in bom_lines %}<tr><td>{{ line.component.name }}</td><td class="num">{{ line.quantity|qty }} {{ line.component.get_unit_display }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">Inventory Availability &amp; Production
+        <a href="{% url 'bom_detail' bom.pk %}" class="btn btn-sm btn-outline-secondary">View Details</a></div>
+      <div class="table-responsive">
+        <table class="table">
+          <thead><tr><th>Component</th><th class="num">Current Stock</th><th class="num">Required per Unit</th><th class="num">Max Possible</th></tr></thead>
+          <tbody>
+            {% for row in capacity.rows %}
+            <tr>
+              <td>{{ row.component.name }}</td>
+              <td class="num">{{ row.available|qty }} {{ row.component.get_unit_display }}<div class="small text-muted">({{ row.value|pkr }})</div></td>
+              <td class="num">{{ row.per_unit|qty }} {{ row.component.get_unit_display }}</td>
+              <td class="num text-ok">{{ row.max_units|qty }} {{ bom.product.get_unit_display }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="produce-bar">
+        <span>{{ bom.product.get_unit_display }} Can Be Produced <em class="text-muted">(based on lowest component{% if capacity.bottleneck %}: {{ capacity.bottleneck.name }}{% endif %})</em></span>
+        <b>{{ capacity.max_units|qty }} {{ bom.product.get_unit_display }}</b>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# ---------------- Sales order requirement / shortage ---------------- #}
+{% if focus_order %}
+<div class="card mb-3" data-cur-scope>
+  <div class="card-header">
+    <span>Sales Order Requirement</span>
+    <div class="d-flex gap-2 align-items-center">
+      <form method="get"><select name="order" class="form-select form-select-sm" onchange="this.form.submit()">
+        {% for o in open_orders %}<option value="{{ o.pk }}" {% if o.pk == focus_order.pk %}selected{% endif %}>{{ o.number }} · {{ o.customer.name }}</option>{% endfor %}
+      </select></form>
+      <div class="btn-group btn-group-sm">
+        <button type="button" class="btn btn-primary" data-cur-toggle="PKR">PKR</button>
+        <button type="button" class="btn btn-outline-secondary" data-cur-toggle="USD" {% if not usd %}disabled{% endif %}>USD</button>
+      </div>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="dl-grid mb-3">
+      <div><small>Order No.</small><span><a href="{{ focus_order.get_absolute_url }}" class="fw-semibold">{{ focus_order.number }}</a></span></div>
+      <div><small>Customer</small><span>{{ focus_order.customer.name }}</span></div>
+      <div><small>Order Date</small><span>{{ focus_order.order_date|date:"d M, Y" }}</span></div>
+      <div><small>Status</small><span>{% status_badge focus_order.status focus_order.get_status_display %}</span></div>
+      {% for f in analysis.finished %}
+        <div><small>Order Quantity</small><span class="text-primary fw-semibold">{{ f.open_qty|qty }} {{ f.line.item.get_unit_display }}</span> <span class="small text-muted">({{ f.line.item.name }}, {{ f.available|qty }} in stock)</span></div>
+      {% endfor %}
+    </div>
+
+    {% if analysis.components %}
+    <div class="table-responsive border rounded">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Component</th><th class="num">Required Qty</th><th class="num">Amount</th>
+            <th class="num" title="Usable stock not reserved for other orders or planned production">Available Qty</th><th class="num row-short text-short">Shortage Qty</th><th class="num row-short text-short">Shortage Amount</th><th class="text-center">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in analysis.components %}
+          <tr>
+            <td>{{ row.item.name }}</td>
+            <td class="num">{{ row.required|qty }} {{ row.item.get_unit_display }}</td>
+            <td class="num"><span data-cur="PKR">{{ row.required_amount|pkr }}</span><span data-cur="USD" hidden>{{ row.required_amount|convert:usd.rate|money:"USD" }}</span></td>
+            <td class="num text-ok">{{ row.available|qty }}</td>
+            <td class="num row-short text-short">{{ row.shortage|qty }}</td>
+            <td class="num row-short"><span data-cur="PKR">{{ row.shortage_amount|pkr }}</span><span data-cur="USD" hidden>{{ row.shortage_amount|convert:usd.rate|money:"USD" }}</span></td>
+            <td class="text-center">{% if row.shortage > 0 %}<span class="pill-short">Shortage</span>{% else %}<span class="pill-ok">Available</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="row g-3 mt-1">
+      <div class="col-sm-6 col-xl"><div class="tot tot-blue"><small>Material Cost (PKR)</small><b>{{ analysis.required_total|pkr }}</b></div></div>
+      <div class="col-sm-6 col-xl"><div class="tot tot-blue"><small>Material Cost (USD)</small><b>{% if usd %}{{ analysis.required_total|convert:usd.rate|money:"USD" }}{% else %}—{% endif %}</b>{% if usd %}<em>(1 USD = {{ usd.rate|floatformat:"2g" }} PKR)</em>{% endif %}</div></div>
+      <div class="col-sm-6 col-xl"><div class="tot tot-red"><small>Shortage Total (PKR)</small><b>{{ analysis.shortage_total|pkr }}</b></div></div>
+      <div class="col-sm-6 col-xl"><div class="tot tot-red"><small>Shortage Total (USD)</small><b>{% if usd %}{{ analysis.shortage_total|convert:usd.rate|money:"USD" }}{% else %}—{% endif %}</b></div></div>
+      <div class="col-12 col-xl-3 d-flex flex-column gap-2 justify-content-center">
+        {% if analysis.has_shortage and perms.purchasing.add_purchaseorder %}
+        <form method="post" action="{% url 'sales_order_shortage_po' focus_order.pk %}">{% csrf_token %}
+          <button class="btn btn-danger w-100"><i class="bi bi-cart-plus me-1"></i>Create Purchase Order</button></form>
+        {% endif %}
+        <a href="{{ focus_order.get_absolute_url }}" class="btn btn-outline-secondary w-100"><i class="bi bi-eye me-1"></i>View Order Details</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if analysis.has_shortage %}
+      <div class="note-bar warn mt-3"><i class="bi bi-info-circle me-1"></i>This order can be fulfilled after arranging the shortage items or reducing the order quantity.</div>
+    {% elif analysis.needs_production %}
+      <div class="note-bar mt-3"><i class="bi bi-check-circle me-1"></i>All components are in stock — plan production to fulfil this order.</div>
+    {% else %}
+      <div class="note-bar mt-3"><i class="bi bi-check-circle me-1"></i>Finished goods are available — this order can be dispatched.</div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{# ---------------- Trend + alerts ---------------- #}
+<div class="row g-3">
+  {% if trend %}
+  <div class="col-xl-8">
+    <div class="card h-100"><div class="card-header">Sales &amp; Gross Profit (PKR, last 12 months)</div>
+      <div class="card-body"><canvas id="salesTrend" height="110"></canvas></div></div>
+  </div>
+  {% endif %}
+  <div class="{% if trend %}col-xl-4{% else %}col-12{% endif %}">
+    <div class="card h-100"><div class="card-header">Alerts</div>
+      <ul class="list-group list-group-flush small">
+        {% for item in low_stock %}<li class="list-group-item"><i class="bi bi-exclamation-triangle text-warning me-1"></i>Low stock: <a href="{{ item.get_absolute_url }}">{{ item.name }}</a> — {{ item.on_hand|qty }} left (reorder at {{ item.reorder_level|qty }})</li>{% endfor %}
+        {% for batch in expiring %}<li class="list-group-item"><i class="bi bi-hourglass-split text-danger me-1"></i>Batch <a href="{{ batch.get_absolute_url }}">{{ batch.batch_no }}</a> ({{ batch.item.name }}) {% if batch.is_expired %}expired{% else %}expires{% endif %} {{ batch.expiry_date|date:"d M Y" }}</li>{% endfor %}
+        {% for po in late_pos %}<li class="list-group-item"><i class="bi bi-clock-history text-danger me-1"></i>Late PO <a href="{{ po.get_absolute_url }}">{{ po.number }}</a> from {{ po.supplier.name }} (expected {{ po.expected_date|date:"d M" }})</li>{% endfor %}
+        {% for s in late_shipments %}<li class="list-group-item"><i class="bi bi-truck text-danger me-1"></i>Shipment <a href="{{ s.get_absolute_url }}">{{ s.number }}</a> past ETA {{ s.eta|date:"d M" }}</li>{% endfor %}
+        {% if not low_stock and not expiring and not late_pos and not late_shipments %}<li class="list-group-item text-muted">No alerts — all good.</li>{% endif %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+{% if recent_orders %}
+<div class="card mt-3"><div class="card-header">Recent Sales Orders <a href="{% url 'sales_order_list' %}" class="btn btn-sm btn-outline-secondary">All orders</a></div>
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Order</th><th>Date</th><th>Customer</th><th class="num">Total</th><th>Status</th></tr></thead>
+    <tbody>{% for o in recent_orders %}<tr><td><a href="{{ o.get_absolute_url }}" class="fw-semibold">{{ o.number }}</a></td><td>{{ o.order_date|date:"d M Y" }}</td><td>{{ o.customer.name }}</td><td class="num">{{ o.total|money:o.currency }}</td><td>{% status_badge o.status o.get_status_display %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if trend %}
+{{ trend|json_script:"trend-data" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    var data = JSON.parse(document.getElementById("trend-data").textContent);
+    new Chart(document.getElementById("salesTrend"), {
+      type: "bar",
+      data: {
+        labels: data.labels,
+        datasets: [
+          { label: "Sales", data: data.revenue, backgroundColor: "#0f6b3a", borderRadius: 4 },
+          { label: "Gross profit", data: data.profit, type: "line", borderColor: "#d9a441", backgroundColor: "#d9a441", tension: .3 }
+        ]
+      },
+      options: {
+        plugins: { legend: { position: "bottom" } },
+        scales: { y: { ticks: { callback: function (v) { return "₨ " + Number(v).toLocaleString(); } } } }
+      }
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

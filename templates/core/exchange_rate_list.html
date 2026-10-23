@@ -1,0 +1,14 @@
+{% extends "core/generic_list.html" %}
+{% block list_actions %}
+  {% if perms.core.add_exchangerate %}
+  <form method="post" action="{% url 'exchange_rate_fetch' %}">{% csrf_token %}
+    <button class="btn btn-outline-primary btn-sm"><i class="bi bi-cloud-download me-1"></i>Fetch today's market rates</button>
+  </form>
+  {% endif %}
+{% endblock %}
+{% block before_table %}
+<div class="note-bar mb-3"><i class="bi bi-info-circle me-1"></i>
+  Orders use the rate of their order date and lock it on confirmation, so later rate changes never alter an invoice.
+  Rates are fetched automatically every day by <code>run_daily_jobs</code>; a manual rate for a day always wins.
+</div>
+{% endblock %}

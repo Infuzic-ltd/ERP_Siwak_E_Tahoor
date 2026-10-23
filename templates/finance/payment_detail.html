@@ -1,0 +1,20 @@
+{% extends "print_base.html" %}
+{% load erp_tags %}
+{% block back_url %}{% url 'payment_list' %}{% endblock %}
+{% block doc_title %}{% if object.direction == "IN" %}Receipt Voucher{% else %}Payment Voucher{% endif %}<div class="small fw-normal text-muted text-end">{{ object.number }}<br>{{ object.date|date:"d M Y" }}</div>{% endblock %}
+{% block content %}
+<table class="table table-bordered">
+  <tbody>
+    <tr><th style="width:35%">{% if object.direction == "IN" %}Received from{% else %}Paid to{% endif %}</th><td>{{ object.party.name }}</td></tr>
+    <tr><th>Amount</th><td class="fw-semibold">{{ object.amount|money:object.currency }}</td></tr>
+    {% if object.currency != "PKR" %}<tr><th>Exchange rate</th><td>1 {{ object.currency }} = {{ object.exchange_rate }} PKR → {{ object.amount_pkr|pkr }}</td></tr>{% endif %}
+    <tr><th>Method</th><td>{{ object.get_method_display }}{% if object.reference %} · Ref {{ object.reference }}{% endif %}</td></tr>
+    <tr><th>Account</th><td>{{ object.account }}</td></tr>
+    {% if object.sales_invoice %}<tr><th>Against invoice</th><td><a href="{{ object.sales_invoice.get_absolute_url }}">{{ object.sales_invoice.number }}</a> (booked at {{ object.sales_invoice.exchange_rate }})</td></tr>{% endif %}
+    {% if object.goods_receipt %}<tr><th>Against bill</th><td><a href="{{ object.goods_receipt.get_absolute_url }}">{{ object.goods_receipt.number }}</a> (booked at {{ object.goods_receipt.exchange_rate }})</td></tr>{% endif %}
+    {% if object.fx_gain_loss_pkr %}<tr><th>Realised FX gain / (loss)</th><td class="{% if object.fx_gain_loss_pkr < 0 %}text-short{% else %}text-ok{% endif %}">{{ object.fx_gain_loss_pkr|pkr }}</td></tr>{% endif %}
+    {% if object.notes %}<tr><th>Notes</th><td>{{ object.notes }}</td></tr>{% endif %}
+  </tbody>
+</table>
+<div class="row mt-5 small text-muted"><div class="col-6">Prepared by: {{ object.created_by|default:"" }}</div><div class="col-6 text-end">Signature: ____________________</div></div>
+{% endblock %}

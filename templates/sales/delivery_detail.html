@@ -1,0 +1,26 @@
+{% extends "print_base.html" %}
+{% load erp_tags %}
+{% block page_title %}Packing List {{ object.number }}{% endblock %}
+{% block back_url %}{{ object.sales_order.get_absolute_url }}{% endblock %}
+{% block doc_title %}Packing List<div class="small fw-normal text-muted text-end">{{ object.number }}<br>{{ object.date|date:"d M Y" }}</div>{% endblock %}
+{% block content %}
+<div class="no-print d-flex gap-2 mb-3 flex-wrap">
+  {% if invoice %}<a href="{{ invoice.get_absolute_url }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-text me-1"></i>Commercial invoice {{ invoice.number }}</a>{% endif %}
+  {% if perms.logistics.add_shipment %}<a href="{% url 'shipment_create' %}?delivery={{ object.pk }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-truck me-1"></i>Create shipment / tracking</a>{% endif %}
+</div>
+<div class="row mb-3 small">
+  <div class="col-6"><div class="text-muted">Consignee</div><b>{{ object.sales_order.customer.name }}</b><br>{{ object.sales_order.customer.address|linebreaksbr }}<br>{{ object.sales_order.customer.country }}</div>
+  <div class="col-6 text-end">
+    <div>Order: <b>{{ object.sales_order.number }}</b></div>
+    <div>Dispatched from: {{ object.warehouse.name }}</div>
+    {% if object.vehicle_or_container %}<div>Container / vehicle: {{ object.vehicle_or_container }}</div>{% endif %}
+    <div>Packages: <b>{{ object.packages }}</b> · Net {{ object.net_weight_kg|qty }} kg · Gross {{ object.gross_weight_kg|qty }} kg</div>
+  </div>
+</div>
+<table class="table table-bordered">
+  <thead><tr><th>#</th><th>Item</th><th>Batch no.</th><th>Mfg date</th><th>Expiry date</th><th class="num">Quantity</th></tr></thead>
+  <tbody>{% for line in lines %}<tr><td>{{ forloop.counter }}</td><td>{{ line.item.name }}</td><td>{{ line.batch.batch_no|default:"—" }}</td><td>{{ line.batch.mfg_date|date:"d M Y"|default:"—" }}</td><td>{{ line.batch.expiry_date|date:"d M Y"|default:"—" }}</td><td class="num">{{ line.quantity|qty }} {{ line.item.get_unit_display }}</td></tr>{% endfor %}</tbody>
+</table>
+{% if object.notes %}<div class="small">{{ object.notes }}</div>{% endif %}
+<div class="row mt-5 small text-muted"><div class="col-6">Prepared by: ____________________</div><div class="col-6 text-end">Received by: ____________________</div></div>
+{% endblock %}

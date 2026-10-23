@@ -1,0 +1,21 @@
+{% extends "print_base.html" %}
+{% load erp_tags %}
+{% block back_url %}{{ object.get_absolute_url }}{% endblock %}
+{% block doc_title %}Purchase Order<div class="small fw-normal text-muted text-end">{{ object.number }}<br>{{ object.order_date|date:"d M Y" }}</div>{% endblock %}
+{% block content %}
+<div class="row mb-3 small">
+  <div class="col-6"><div class="text-muted">Supplier</div><b>{{ object.supplier.name }}</b><br>{{ object.supplier.address|linebreaksbr }}<br>{{ object.supplier.city }} {{ object.supplier.country }}<br>{{ object.supplier.phone }}</div>
+  <div class="col-6 text-end">
+    <div>Expected delivery: <b>{{ object.expected_date|date:"d M Y"|default:"—" }}</b></div>
+    {% if object.warehouse %}<div>Deliver to: {{ object.warehouse.name }}{% if object.warehouse.address %}, {{ object.warehouse.address }}{% endif %}</div>{% endif %}
+    <div>Currency: {{ object.currency }}</div>
+  </div>
+</div>
+<table class="table table-bordered">
+  <thead><tr><th>#</th><th>Item</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead>
+  <tbody>{% for line in lines %}<tr><td>{{ forloop.counter }}</td><td>{{ line.item.name }} ({{ line.item.sku }}){% if line.description %}<div class="small text-muted">{{ line.description }}</div>{% endif %}</td><td class="num">{{ line.quantity|qty }} {{ line.item.get_unit_display }}</td><td class="num">{{ line.unit_price|floatformat:"2g" }}</td><td class="num">{{ line.line_total|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+  <tfoot><tr><td colspan="4" class="num">Total</td><td class="num">{{ object.total|money:object.currency }}</td></tr></tfoot>
+</table>
+{% if object.notes %}<div class="small">{{ object.notes|linebreaksbr }}</div>{% endif %}
+<div class="row mt-5 small text-muted"><div class="col-6">Authorised by: ____________________</div></div>
+{% endblock %}

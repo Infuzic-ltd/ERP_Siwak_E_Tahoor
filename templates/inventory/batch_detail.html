@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block page_title %}Batch {{ object.batch_no }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2>Batch {{ object.batch_no }} {% status_badge status.0 status.1 %}</h2><div class="meta"><a href="{{ object.item.get_absolute_url }}">{{ object.item.name }}</a></div></div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'batch_labels' object.pk %}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="bi bi-upc me-1"></i>Print box labels</a>
+    {% if perms.inventory.block_batch %}<a href="{% url 'batch_edit' object.pk %}" class="btn btn-sm btn-outline-secondary">Edit / Block</a>{% endif %}
+  </div>
+</div>
+<div class="card mb-3"><div class="card-body dl-grid">
+  <div><small>Manufacturing date</small><span>{{ object.mfg_date|date:"d M Y" }}</span></div>
+  <div><small>Expiry date</small><span>{{ object.expiry_date|date:"d M Y"|default:"—" }}</span></div>
+  <div><small>Days to expiry</small><span>{{ object.days_to_expiry|default_if_none:"—" }}</span></div>
+  <div><small>Block reason</small><span>{{ object.block_reason|default:"—" }}</span></div>
+  <div><small>Notes</small><span>{{ object.notes|default:"—" }}</span></div>
+</div></div>
+<div class="row g-3">
+  <div class="col-xl-4"><div class="card"><div class="card-header">Stock</div><table class="table">
+    <tbody>{% for b in balances %}<tr><td>{{ b.warehouse.name }}</td><td class="num">{{ b.quantity|qty }}</td></tr>{% empty %}<tr><td class="empty">No stock left.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="col-xl-8"><div class="card"><div class="card-header">Traceability — shipped to</div><div class="table-responsive"><table class="table">
+    <thead><tr><th>Delivery</th><th>Date</th><th>Customer</th><th>Order</th><th class="num">Qty</th></tr></thead>
+    <tbody>{% for d in deliveries %}<tr><td><a href="{{ d.delivery.get_absolute_url }}">{{ d.delivery.number }}</a></td><td>{{ d.delivery.date|date:"d M Y" }}</td><td>{{ d.delivery.sales_order.customer.name }}</td><td>{{ d.delivery.sales_order.number }}</td><td class="num">{{ d.quantity|qty }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="empty">Not shipped yet.</td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header">Movements</div><div class="table-responsive"><table class="table">
+    <thead><tr><th>Date</th><th>Reference</th><th>Type</th><th>Warehouse</th><th class="num">Qty</th></tr></thead>
+    <tbody>{% for m in movements %}<tr><td>{{ m.date|date:"d M Y" }}</td><td>{{ m.reference }}</td><td>{{ m.get_movement_type_display }}</td><td>{{ m.warehouse.name }}</td><td class="num">{{ m.quantity|qty }}</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h2>{{ title }}</h2><div class="meta">{{ order.customer.name }} · stock is picked earliest-expiry first; expired or blocked batches are never shipped.</div></div>
+  <a href="{{ order.get_absolute_url }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
+</div>
+<form method="post" novalidate>{% csrf_token %}
+  <div class="card mb-3"><div class="card-body">{% include "includes/form_fields.html" %}</div></div>
+  <div class="card mb-3"><div class="card-header">Quantities to dispatch</div><div class="table-responsive"><table class="table">
+    <thead><tr><th>Item</th><th class="num">Ordered</th><th class="num">Already dispatched</th><th class="num">Remaining</th><th class="num">Usable stock</th><th style="width:170px">Dispatch now</th></tr></thead>
+    <tbody>{% for row in rows %}<tr class="{% if row.available < row.line.remaining_qty %}row-short{% endif %}">
+      <td>{{ row.line.item.name }}</td><td class="num">{{ row.line.quantity|qty }}</td><td class="num">{{ row.line.delivered_qty|qty }}</td>
+      <td class="num">{{ row.line.remaining_qty|qty }}</td><td class="num">{{ row.available|qty }}</td>
+      <td><input type="number" step="any" min="0" max="{{ row.line.remaining_qty|stringformat:'s' }}" name="qty_{{ row.line.pk }}" value="{{ row.value|stringformat:'s' }}" class="form-control form-control-sm"></td></tr>{% endfor %}</tbody>
+  </table></div></div>
+  <button class="btn btn-primary"><i class="bi bi-truck me-1"></i>Dispatch &amp; create invoice</button>
+</form>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block content %}
+<div class="page-head">
+  <h2>{{ title }}</h2>
+  {% if perms.finance.add_cashaccount %}<a href="{% url 'cash_account_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>New Account</a>{% endif %}
+</div>
+<div class="card"><div class="table-responsive"><table class="table table-hover">
+  <thead><tr><th>Account</th><th>Type</th><th>Bank / number</th><th>Currency</th><th class="num">Opening</th><th class="num">Inflow</th><th class="num">Outflow</th><th class="num">Balance</th><th></th></tr></thead>
+  <tbody>{% for a in accounts %}<tr class="{% if not a.is_active %}text-muted{% endif %}">
+    <td class="fw-semibold">{{ a.name }}</td><td>{{ a.get_account_type_display }}</td><td>{{ a.bank_name }} {{ a.account_number }}</td><td>{{ a.currency }}</td>
+    <td class="num">{{ a.opening_balance|money:a.currency }}</td><td class="num text-ok">{{ a.inflow|money:a.currency }}</td><td class="num text-short">{{ a.outflow|money:a.currency }}</td>
+    <td class="num fw-semibold">{{ a.balance|money:a.currency }}</td>
+    <td class="text-end">{% if perms.finance.change_cashaccount %}<a href="{% url 'cash_account_edit' a.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="9" class="empty">No accounts yet. Add your cash box and bank accounts first.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+<div class="small text-muted mt-2">PKR accounts accept receipts in any currency (converted at the payment-date rate). Foreign-currency accounts only accept their own currency.</div>
+{% endblock %}

@@ -1,0 +1,152 @@
+from django import forms
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.contrib.auth.password_validation import validate_password
+from django.db.models import Q
+
+from .models import Company, ExchangeRate
+from .roles import ROLE_NAMES
+
+
+def scope_choice_fields(fields, company, instance=None):
+    """Restrict every dropdown to the current company's (active) records.
+
+    The record already selected on ``instance`` stays selectable even if it
+    was deactivated later, so editing an old document never breaks.
+    """
+    for name, field in fields.items():
+        if not isinstance(field, forms.ModelChoiceField):
+            continue
+        model = field.queryset.model
+        model_fields = {f.name for f in model._meta.get_fields()}
+        if "company" not in model_fields:
+            continue
+        queryset = field.queryset.filter(company=company)
+        if "is_active" in model_fields:
+            condition = Q(is_active=True)
+            current_id = getattr(instance, f"{name}_id", None) if instance is not None else None
+            if current_id:
+                condition |= Q(pk=current_id)
+            queryset = queryset.filter(condition)
+        field.queryset = queryset
+
+
+class BootstrapStyleMixin:
+    def apply_bootstrap(self):
+        for field in self.fields.values():
+            widget = field.widget
+            if isinstance(widget, forms.CheckboxInput):
+                css = "form-check-input"
+            elif isinstance(widget, (forms.Select, forms.SelectMultiple)):
+                css = "form-select"
+            else:
+                css = "form-control"
+            widget.attrs["class"] = f"{widget.attrs.get('class', '')} {css}".strip()
+            if isinstance(widget, forms.DateInput) and not isinstance(widget, forms.DateTimeInput):
+                widget.input_type = "date"
+                widget.format = "%Y-%m-%d"
+            if isinstance(widget, forms.Textarea) and str(widget.attrs.get("rows")) == "10":
+                widget.attrs["rows"] = 2  # Django's default of 10 rows is far too tall for ERP forms
+            if isinstance(field, forms.DecimalField):
+                widget.attrs.setdefault("step", "any")
+
+
+class ErpForm(BootstrapStyleMixin, forms.Form):
+    def __init__(self, *args, company=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.company = company
+        scope_choice_fields(self.fields, company)
+        self.apply_bootstrap()
+
+
+class CompanyScopedModelForm(BootstrapStyleMixin, forms.ModelForm):
+    # Fields that must be unique within the company (e.g. SKU, customer code).
+    company_unique_fields = ()
+
+    def __init__(self, *args, company=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.company = company
+        scope_choice_fields(self.fields, company, self.instance)
+        self.apply_bootstrap()
+
+    def clean(self):
+        cleaned = super().clean()
+        model = self._meta.model
+        for field_name in self.company_unique_fields:
+            value = cleaned.get(field_name)
+            if not value:
+                continue
+            duplicates = model.objects.filter(company=self.company, **{field_name: value})
+            if self.instance.pk:
+                duplicates = duplicates.exclude(pk=self.instance.pk)
+            if duplicates.exists():
+                self.add_error(field_name, f"“{value}” is already used in this company.")
+        return cleaned
+
+
+class CompanySettingsForm(CompanyScopedModelForm):
+    class Meta:
+        model = Company
+        # The WhatsApp number ID routes incoming orders between companies, so only the
+        # platform superuser may set it (Django admin) — a tenant must not claim another's.
+        exclude = ["is_active", "whatsapp_phone_number_id"]
+        widgets = {"address": forms.Textarea, "bank_details": forms.Textarea, "invoice_terms": forms.Textarea}
+
+
+class ExchangeRateForm(CompanyScopedModelForm):
+    class Meta:
+        model = ExchangeRate
+        fields = ["date", "currency", "rate"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["currency"].choices = [c for c in self.fields["currency"].choices if c[0] != "PKR"]
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("rate") is not None and cleaned["rate"] <= 0:
+            self.add_error("rate", "Rate must be greater than zero.")
+        exists = ExchangeRate.objects.filter(
+            company=self.company, date=cleaned.get("date"), currency=cleaned.get("currency")
+        ).exclude(pk=self.instance.pk)
+        if exists.exists():
+            self.add_error("date", "A rate for this currency and date already exists.")
+        return cleaned
+
+
+class CompanyUserForm(ErpForm):
+    """Create or edit a user that belongs to the current company."""
+
+    username = forms.CharField(max_length=150)
+    first_name = forms.CharField(max_length=150, required=False)
+    last_name = forms.CharField(max_length=150, required=False)
+    email = forms.EmailField(required=False)
+    phone = forms.CharField(max_length=20, required=False, help_text="WhatsApp number, e.g. 923001234567")
+    role = forms.ModelChoiceField(queryset=Group.objects.none())
+    is_active = forms.BooleanField(required=False, initial=True)
+    password = forms.CharField(
+        widget=forms.PasswordInput, required=False, help_text="Leave blank to keep the current password."
+    )
+
+    def __init__(self, *args, user_instance=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user_instance = user_instance
+        self.fields["role"].queryset = Group.objects.filter(name__in=ROLE_NAMES).order_by("name")
+        if user_instance is None:
+            self.fields["password"].required = True
+            self.fields["password"].help_text = ""
+
+    def clean_username(self):
+        username = self.cleaned_data["username"].strip()
+        users = get_user_model().objects.filter(username__iexact=username)
+        if self.user_instance:
+            users = users.exclude(pk=self.user_instance.pk)
+        if users.exists():
+            raise forms.ValidationError("This username is already taken.")
+        return username
+
+    def clean_password(self):
+        password = self.cleaned_data.get("password")
+        if password:
+            validate_password(password, self.user_instance)
+        return password

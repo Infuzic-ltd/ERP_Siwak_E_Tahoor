@@ -1,0 +1,5 @@
+{% extends "core/generic_list.html" %}
+{% block list_actions %}
+  <a href="{% url 'reorder' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-repeat me-1"></i>Reorder suggestions</a>
+  <a href="{% url 'report' 'overdue-pos' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clock-history me-1"></i>Late POs</a>
+{% endblock %}

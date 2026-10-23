@@ -1,0 +1,23 @@
+{% if form.non_field_errors %}
+  <div class="alert alert-danger py-2">{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>
+{% endif %}
+{% for field in form.hidden_fields %}{{ field }}{% endfor %}
+<div class="row g-3">
+  {% for field in form.visible_fields %}
+    {% with widget=field.field.widget.input_type %}
+    <div class="{% if field.field.widget.attrs.rows %}col-12{% else %}col-md-6 col-lg-4{% endif %}">
+      {% if widget == "checkbox" %}
+        <div class="form-check mt-md-4">
+          {{ field }}
+          <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        </div>
+      {% else %}
+        <label class="form-label mb-1" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+        {{ field }}
+      {% endif %}
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      {% if field.errors %}<ul class="errorlist">{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    {% endwith %}
+  {% endfor %}
+</div>

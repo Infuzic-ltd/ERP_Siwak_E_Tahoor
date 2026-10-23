@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block content %}
+<div class="page-head"><div><h2>{{ title }}</h2><div class="meta">Items at or below their reorder level, net of quantities already on open POs.</div></div></div>
+<form method="post">{% csrf_token %}
+<div class="card">
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th style="width:36px"></th><th>Item</th><th>Category</th><th class="num">On hand</th><th class="num">Reorder level</th><th class="num">On order</th><th class="num">Suggested</th><th>Preferred supplier</th></tr></thead>
+    <tbody>
+      {% for row in suggestions %}
+      <tr>
+        <td><input type="checkbox" class="form-check-input" name="item" value="{{ row.item.pk }}" {% if row.suggested > 0 and row.item.preferred_supplier %}checked{% endif %}></td>
+        <td><a href="{{ row.item.get_absolute_url }}">{{ row.item.name }}</a></td><td>{{ row.item.get_category_display }}</td>
+        <td class="num text-short">{{ row.item.on_hand|qty }}</td><td class="num">{{ row.item.reorder_level|qty }}</td><td class="num">{{ row.on_order|qty }}</td>
+        <td class="num fw-semibold">{{ row.suggested|qty }}</td>
+        <td>{% if row.item.preferred_supplier %}{{ row.item.preferred_supplier.name }}{% else %}<span class="text-danger small">Not set</span>{% endif %}</td>
+      </tr>
+      {% empty %}<tr><td colspan="8" class="empty">Nothing to reorder — every item is above its reorder level.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% if suggestions and perms.purchasing.add_purchaseorder %}<button class="btn btn-primary mt-3"><i class="bi bi-cart-plus me-1"></i>Create draft POs for selected</button>{% endif %}
+</form>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block page_title %}{{ object.number }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2>{{ object.number }} {% status_badge object.status object.get_status_display %}{% if object.is_late %} {% status_badge "OVERDUE" "Past ETA" %}{% endif %}</h2>
+    <div class="meta">{{ object.get_direction_display }} · {{ object.get_mode_display }}{% if object.party %} · {{ object.party }}{% endif %}</div></div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{{ object.public_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary"><i class="bi bi-link-45deg me-1"></i>Public tracking page</a>
+    {% if object.sales_order %}{% with c=object.sales_order.customer %}{% if c.whatsapp or c.phone %}
+      <a href="{{ c.whatsapp|default:c.phone|wa_link:object.public_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success"><i class="bi bi-whatsapp me-1"></i>Send link</a>
+    {% endif %}{% endwith %}{% endif %}
+    {% if perms.logistics.change_shipment %}<a href="{% url 'shipment_edit' object.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>{% endif %}
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card mb-3"><div class="card-body dl-grid">
+      <div><small>Order</small><span>{% if object.sales_order %}<a href="{{ object.sales_order.get_absolute_url }}">{{ object.sales_order.number }}</a>{% elif object.purchase_order %}<a href="{{ object.purchase_order.get_absolute_url }}">{{ object.purchase_order.number }}</a>{% else %}—{% endif %}</span></div>
+      <div><small>Delivery note</small><span>{% if object.delivery %}<a href="{{ object.delivery.get_absolute_url }}">{{ object.delivery.number }}</a>{% else %}—{% endif %}</span></div>
+      <div><small>Carrier</small><span>{{ object.carrier|default:"—" }}</span></div>
+      <div><small>Tracking no.</small><span>{{ object.tracking_number|default:"—" }}</span></div>
+      <div><small>Container</small><span>{{ object.container_number|default:"—" }}</span></div>
+      <div><small>B/L / AWB</small><span>{{ object.bl_number|default:"—" }}</span></div>
+      <div><small>Vessel / flight</small><span>{{ object.vessel_or_flight|default:"—" }}</span></div>
+      <div><small>Route</small><span>{{ object.port_of_loading|default:"—" }} → {{ object.port_of_discharge|default:"—" }}</span></div>
+      <div><small>ETD / ETA</small><span>{{ object.etd|date:"d M"|default:"—" }} / {{ object.eta|date:"d M Y"|default:"—" }}</span></div>
+      <div><small>Departed / arrived</small><span>{{ object.departed_on|date:"d M"|default:"—" }} / {{ object.arrived_on|date:"d M"|default:"—" }}</span></div>
+      <div><small>Customs</small><span>{% status_badge object.customs_status object.get_customs_status_display %}</span></div>
+      <div><small>Freight</small><span>{{ object.freight_cost|money:object.freight_currency }}</span></div>
+      <div><small>Customer updates</small><span>{% if object.notify_customer %}WhatsApp + email{% else %}Off{% endif %}</span></div>
+    </div></div>
+    {% if object.notes %}<div class="card"><div class="card-body small">{{ object.notes|linebreaksbr }}</div></div>{% endif %}
+  </div>
+  <div class="col-xl-4">
+    {% if perms.logistics.change_shipment and not object.is_closed %}
+    <div class="card mb-3"><div class="card-header">Update tracking</div><div class="card-body">
+      <form method="post" action="{% url 'shipment_status' object.pk %}">{% csrf_token %}
+        <div class="mb-2">{{ status_form.status }}</div>
+        <div class="mb-2"><input name="location" class="form-control form-control-sm" placeholder="Location (e.g. Karachi Port)"></div>
+        <div class="mb-2"><input name="description" class="form-control form-control-sm" placeholder="Note (optional)"></div>
+        <button class="btn btn-sm btn-primary w-100">Add update{% if object.notify_customer and object.sales_order %} &amp; notify customer{% endif %}</button>
+      </form>
+    </div></div>
+    {% endif %}
+    <div class="card"><div class="card-header">Timeline</div><div class="card-body">
+      <ul class="timeline">
+        {% for e in events %}<li><b>{{ e.get_status_display }}</b>{% if e.location %} · {{ e.location }}{% endif %}<div class="small text-muted">{{ e.timestamp|date:"d M Y H:i" }}{% if e.created_by %} · {{ e.created_by }}{% endif %}</div>{% if e.description %}<div class="small">{{ e.description }}</div>{% endif %}</li>
+        {% empty %}<li class="text-muted">No updates yet.</li>{% endfor %}
+      </ul>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

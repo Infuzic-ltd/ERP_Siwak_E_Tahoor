@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h2>{{ report.title }}</h2>{% if report.uses_dates %}<div class="meta">{{ date_from|date:"d M Y" }} – {{ date_to|date:"d M Y" }}</div>{% endif %}</div>
+  <div class="d-flex gap-2">
+    <a href="{% querystring export='csv' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-filetype-csv me-1"></i>Export CSV / Excel</a>
+    <button class="btn btn-sm btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+    <a href="{% url 'report_index' %}" class="btn btn-sm btn-outline-secondary">All reports</a>
+  </div>
+</div>
+<div class="card">
+  {% if report.uses_dates %}
+  <form method="get" class="filters d-flex gap-2 flex-wrap p-3 border-bottom align-items-center">
+    <label class="small text-muted">From</label><input type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" class="form-control form-control-sm" style="max-width:160px">
+    <label class="small text-muted">To</label><input type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" class="form-control form-control-sm" style="max-width:160px">
+    <button class="btn btn-sm btn-primary">Run</button>
+  </form>
+  {% endif %}
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr>{% for c in result.columns %}<th class="{% if c.fmt and c.fmt != 'date' %}num{% endif %}">{{ c.label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in rows %}<tr>{% for value, c in row %}
+        <td class="{% if c.fmt and c.fmt != 'date' %}num{% endif %}">{% include "reports/_value.html" with value=value fmt=c.fmt %}</td>
+      {% endfor %}</tr>
+      {% empty %}<tr><td colspan="{{ result.columns|length }}" class="empty">No data for this period.</td></tr>{% endfor %}
+    </tbody>
+    {% if totals %}<tfoot><tr>{% for value, c in totals %}
+      <td class="{% if c.fmt and c.fmt != 'date' %}num{% endif %}">{% include "reports/_value.html" with value=value fmt=c.fmt %}</td>
+    {% endfor %}</tr></tfoot>{% endif %}
+  </table></div>
+</div>
+{% if result.note %}<div class="small text-muted mt-2">{{ result.note }}</div>{% endif %}
+{% endblock %}

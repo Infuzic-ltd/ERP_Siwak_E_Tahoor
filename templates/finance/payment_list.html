@@ -1,0 +1,8 @@
+{% extends "core/generic_list.html" %}
+{% block list_actions %}
+  {% if perms.finance.add_payment %}
+  <a href="{% url 'payment_create' %}?direction=IN" class="btn btn-sm btn-primary"><i class="bi bi-arrow-down-circle me-1"></i>Receive from customer</a>
+  <a href="{% url 'payment_create' %}?direction=OUT" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-up-circle me-1"></i>Pay supplier</a>
+  {% endif %}
+  {% if perms.finance.add_ledgerentry %}<a href="{% url 'ledger_adjust' %}" class="btn btn-sm btn-outline-secondary">Opening balance / adjustment</a>{% endif %}
+{% endblock %}

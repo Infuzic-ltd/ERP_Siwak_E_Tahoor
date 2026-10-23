@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block page_title %}{{ object.number }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>{{ object.number }} {% status_badge object.status object.get_status_display %}</h2>
+    <div class="meta"><a href="{{ object.customer.get_absolute_url }}">{{ object.customer.name }}</a> · {{ object.order_date|date:"d M Y" }} · via {{ object.get_source_display }}</div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{% url 'sales_order_print' object.pk %}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="bi bi-printer me-1"></i>Proforma</a>
+    {% if object.status == "DRAFT" %}
+      {% if perms.sales.change_salesorder %}<a href="{% url 'sales_order_edit' object.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>{% endif %}
+      {% if perms.sales.confirm_salesorder %}
+        <form method="post" action="{% url 'sales_order_confirm' object.pk %}" data-confirm="Confirm order and lock the exchange rate?">{% csrf_token %}
+          <button class="btn btn-sm btn-primary"><i class="bi bi-check2-circle me-1"></i>Confirm order</button></form>
+      {% endif %}
+    {% endif %}
+    {% if object.can_dispatch and perms.sales.dispatch_salesorder %}
+      <a href="{% url 'sales_order_dispatch' object.pk %}" class="btn btn-sm btn-primary"><i class="bi bi-truck me-1"></i>Dispatch</a>
+    {% endif %}
+    {% if perms.sales.confirm_salesorder %}
+      {% if object.can_dispatch %}
+        <button class="btn btn-sm btn-outline-warning" data-bs-toggle="collapse" data-bs-target="#hold-form"><i class="bi bi-pause-circle me-1"></i>Hold</button>
+      {% elif object.status == "ON_HOLD" %}
+        <form method="post" action="{% url 'sales_order_release' object.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-success"><i class="bi bi-play-circle me-1"></i>Release hold</button></form>
+      {% endif %}
+      {% if object.status != "DELIVERED" and object.status != "CANCELLED" and not deliveries %}
+        <form method="post" action="{% url 'sales_order_cancel' object.pk %}" data-confirm="Cancel this order?">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Cancel</button></form>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<div class="collapse mb-3" id="hold-form"><div class="card"><div class="card-body">
+  <form method="post" action="{% url 'sales_order_hold' object.pk %}" class="d-flex gap-2">{% csrf_token %}
+    <input name="reason" class="form-control form-control-sm" placeholder="Reason for hold (e.g. awaiting advance payment)" required>
+    <button class="btn btn-sm btn-warning">Put on hold</button>
+  </form>
+</div></div></div>
+
+{% if object.status == "ON_HOLD" %}<div class="alert alert-warning py-2"><i class="bi bi-pause-circle me-1"></i>On hold: {{ object.hold_reason }}</div>{% endif %}
+
+<div class="card mb-3"><div class="card-body dl-grid">
+  <div><small>Currency</small><span>{{ object.currency }}</span></div>
+  <div><small>Exchange rate</small><span>{% if object.exchange_rate %}1 {{ object.currency }} = {{ object.exchange_rate }} PKR {% if object.confirmed_at %}<i class="bi bi-lock-fill text-success" title="Locked on confirmation"></i>{% endif %}{% else %}Set on confirmation{% endif %}</span></div>
+  <div><small>Total</small><span class="fw-semibold">{{ object.total|money:object.currency }}</span></div>
+  <div><small>Total (PKR)</small><span>{{ object.total_pkr|pkr }}</span></div>
+  <div><small>Expected delivery</small><span>{{ object.expected_delivery_date|date:"d M Y"|default:"—" }}</span></div>
+  <div><small>Customer ref</small><span>{{ object.customer_reference|default:"—" }}</span></div>
+  <div><small>Incoterm</small><span>{{ object.incoterm|default:"—" }}</span></div>
+  <div><small>Destination</small><span>{{ object.destination_country|default:"—" }}</span></div>
+  <div><small>Ports</small><span>{{ object.port_of_loading|default:"—" }} → {{ object.port_of_discharge|default:"—" }}</span></div>
+  <div><small>Warehouse</small><span>{{ object.warehouse.name|default:"—" }}</span></div>
+</div></div>
+
+<div class="card mb-3"><div class="card-header">Order lines</div><div class="table-responsive"><table class="table">
+  <thead><tr><th>Item</th><th>Description</th><th class="num">Qty</th><th class="num">Dispatched</th><th class="num">Remaining</th><th class="num">Unit price</th><th class="num">Line total</th></tr></thead>
+  <tbody>{% for line in lines %}<tr>
+    <td><a href="{{ line.item.get_absolute_url }}">{{ line.item.name }}</a></td><td>{{ line.description|default:"—" }}</td>
+    <td class="num">{{ line.quantity|qty }} {{ line.item.get_unit_display }}</td><td class="num">{{ line.delivered_qty|qty }}</td><td class="num">{{ line.remaining_qty|qty }}</td>
+    <td class="num">{{ line.unit_price|money:object.currency }}</td><td class="num">{{ line.line_total|money:object.currency }}</td></tr>{% endfor %}</tbody>
+  <tfoot><tr><td colspan="6" class="num">Total</td><td class="num">{{ object.total|money:object.currency }}</td></tr></tfoot>
+</table></div></div>
+
+{% if analysis %}
+<div class="card mb-3">
+  <div class="card-header">Requirement &amp; shortage analysis
+    {% if analysis.has_shortage and perms.purchasing.add_purchaseorder %}
+    <form method="post" action="{% url 'sales_order_shortage_po' object.pk %}">{% csrf_token %}<button class="btn btn-sm btn-danger"><i class="bi bi-cart-plus me-1"></i>Create purchase orders for shortage</button></form>
+    {% endif %}
+  </div>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Finished good</th><th class="num">Open qty</th><th class="num" title="Usable stock not promised to other open orders">Free stock</th><th class="num">To produce / buy</th><th>BOM</th></tr></thead>
+    <tbody>{% for f in analysis.finished %}<tr><td>{{ f.line.item.name }}</td><td class="num">{{ f.open_qty|qty }}</td><td class="num">{{ f.available|qty }}</td><td class="num {% if f.to_produce > 0 %}text-short{% endif %}">{{ f.to_produce|qty }}</td><td>{% if f.bom %}<a href="{{ f.bom.get_absolute_url }}">{{ f.bom.name }}</a>{% else %}<span class="text-muted">Traded item</span>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if analysis.components %}
+  <div class="table-responsive border-top"><table class="table">
+    <thead><tr><th>Component / item</th><th class="num">Required</th><th class="num" title="Usable stock minus what other planned production will consume">Free stock</th><th class="num">Shortage</th><th class="num">Required amount</th><th class="num">Shortage amount</th><th>Status</th></tr></thead>
+    <tbody>{% for r in analysis.components %}<tr class="{% if r.shortage > 0 %}row-short{% endif %}">
+      <td>{{ r.item.name }}</td><td class="num">{{ r.required|qty }}</td><td class="num">{{ r.available|qty }}</td><td class="num text-short">{{ r.shortage|qty }}</td>
+      <td class="num">{{ r.required_amount|pkr }}</td><td class="num">{{ r.shortage_amount|pkr }}</td>
+      <td>{% if r.shortage > 0 %}<span class="pill-short">Shortage</span>{% else %}<span class="pill-ok">Available</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><td colspan="4" class="num">Totals (PKR)</td><td class="num">{{ analysis.required_total|pkr }}</td><td class="num">{{ analysis.shortage_total|pkr }}</td><td></td></tr></tfoot>
+  </table></div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-xl-6"><div class="card"><div class="card-header">Dispatches &amp; invoices</div><div class="table-responsive"><table class="table">
+    <thead><tr><th>Delivery note</th><th>Date</th><th>Invoice</th><th>Payment</th></tr></thead>
+    <tbody>{% for d in deliveries %}<tr><td><a href="{{ d.get_absolute_url }}">{{ d.number }}</a></td><td>{{ d.date|date:"d M Y" }}</td>
+      <td>{% if d.invoice %}<a href="{{ d.invoice.get_absolute_url }}">{{ d.invoice.number }}</a>{% endif %}</td>
+      <td>{% if d.invoice %}{% status_badge d.invoice.payment_status d.invoice.get_payment_status_display %}{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="4" class="empty">Nothing dispatched yet.</td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-xl-6"><div class="card"><div class="card-header">Linked documents</div><ul class="list-group list-group-flush small">
+    {% for p in production_orders %}<li class="list-group-item"><i class="bi bi-gear me-1"></i>Production <a href="{{ p.get_absolute_url }}">{{ p.number }}</a> — {{ p.quantity|qty }} {{ p.product.name }} {% status_badge p.status p.get_status_display %}</li>{% endfor %}
+    {% for po in purchase_orders %}<li class="list-group-item"><i class="bi bi-cart me-1"></i>Purchase <a href="{{ po.get_absolute_url }}">{{ po.number }}</a> — {{ po.supplier.name }} {% status_badge po.status po.get_status_display %}</li>{% endfor %}
+    {% for s in shipments %}<li class="list-group-item"><i class="bi bi-truck me-1"></i>Shipment <a href="{{ s.get_absolute_url }}">{{ s.number }}</a> {% status_badge s.status s.get_status_display %}</li>{% endfor %}
+    {% if not production_orders and not purchase_orders and not shipments %}<li class="list-group-item text-muted">None yet.</li>{% endif %}
+  </ul></div></div>
+</div>
+{% if object.notes %}<div class="card mt-3"><div class="card-body small">{{ object.notes|linebreaksbr }}</div></div>{% endif %}
+{% endblock %}

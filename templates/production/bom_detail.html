@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block page_title %}{{ object.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2>{{ object.name }}</h2><div class="meta">Product: <a href="{{ object.product.get_absolute_url }}">{{ object.product.name }}</a> · {% if object.is_active %}Active{% else %}Inactive{% endif %}</div></div>
+  <div class="d-flex gap-2">
+    {% if perms.production.add_productionorder and object.is_active %}<a href="{% url 'production_order_create' %}?product={{ object.product.pk }}" class="btn btn-sm btn-primary"><i class="bi bi-gear me-1"></i>Plan production</a>{% endif %}
+    {% if perms.production.change_billofmaterials %}<a href="{% url 'bom_edit' object.pk %}" class="btn btn-sm btn-outline-secondary">Edit BOM</a>{% endif %}
+  </div>
+</div>
+<div class="card">
+  <div class="card-header">{% if object.output_quantity == 1 %}Each {{ object.product.name }} contains{% else %}Every {{ object.output_quantity|qty }} {{ object.product.get_unit_display }} of {{ object.product.name }} contain{% endif %}</div>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Component</th><th class="num">Qty per {{ object.output_quantity|qty }}</th><th class="num">Usable stock</th><th class="num">Stock value</th><th class="num">Max {{ object.product.get_unit_display }} possible</th></tr></thead>
+    <tbody>
+      {% for row in capacity.rows %}
+      <tr class="{% if row.component == capacity.bottleneck %}row-short{% endif %}">
+        <td><a href="{{ row.component.get_absolute_url }}">{{ row.component.name }}</a></td>
+        <td class="num">{{ row.per_unit|multiply:object.output_quantity|qty }} {{ row.component.get_unit_display }}</td>
+        <td class="num">{{ row.available|qty }}</td>
+        <td class="num">{{ row.value|pkr }}</td>
+        <td class="num fw-semibold">{{ row.max_units|qty }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="produce-bar"><span>Can be produced now <em class="text-muted">(limited by {{ capacity.bottleneck.name|default:"—" }})</em></span><b>{{ capacity.max_units|qty }} {{ object.product.get_unit_display }}</b></div>
+</div>
+{% if object.notes %}<div class="card mt-3"><div class="card-body small">{{ object.notes|linebreaksbr }}</div></div>{% endif %}
+{% endblock %}

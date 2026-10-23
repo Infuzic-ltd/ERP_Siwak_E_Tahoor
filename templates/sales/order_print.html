@@ -1,0 +1,23 @@
+{% extends "print_base.html" %}
+{% load erp_tags %}
+{% block back_url %}{{ object.get_absolute_url }}{% endblock %}
+{% block doc_title %}Proforma Invoice<div class="small fw-normal text-muted text-end">{{ object.number }}<br>{{ object.order_date|date:"d M Y" }}</div>{% endblock %}
+{% block content %}
+<div class="row mb-3 small">
+  <div class="col-6"><div class="text-muted">Bill to</div><b>{{ object.customer.name }}</b><br>{{ object.customer.address|linebreaksbr }}<br>{{ object.customer.city }} {{ object.customer.country }}<br>{{ object.customer.phone }}</div>
+  <div class="col-6 text-end">
+    {% if object.customer_reference %}<div>Your ref: <b>{{ object.customer_reference }}</b></div>{% endif %}
+    {% if object.incoterm %}<div>Incoterm: <b>{{ object.incoterm }}</b></div>{% endif %}
+    {% if object.port_of_loading %}<div>Port of loading: {{ object.port_of_loading }}</div>{% endif %}
+    {% if object.port_of_discharge %}<div>Port of discharge: {{ object.port_of_discharge }}</div>{% endif %}
+    {% if object.destination_country %}<div>Destination: {{ object.destination_country }}</div>{% endif %}
+  </div>
+</div>
+<table class="table table-bordered">
+  <thead><tr><th>#</th><th>Description</th><th>HS code</th><th class="num">Qty</th><th class="num">Unit price ({{ object.currency }})</th><th class="num">Amount ({{ object.currency }})</th></tr></thead>
+  <tbody>{% for line in lines %}<tr><td>{{ forloop.counter }}</td><td>{{ line.item.name }}{% if line.description %}<div class="small text-muted">{{ line.description }}</div>{% endif %}</td><td>{{ line.item.hs_code }}</td><td class="num">{{ line.quantity|qty }} {{ line.item.get_unit_display }}</td><td class="num">{{ line.unit_price|floatformat:"2g" }}</td><td class="num">{{ line.line_total|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+  <tfoot><tr><td colspan="5" class="num">Total</td><td class="num">{{ object.total|money:object.currency }}</td></tr></tfoot>
+</table>
+{% if current_company.bank_details %}<div class="small mt-3"><b>Bank details</b><br>{{ current_company.bank_details|linebreaksbr }}</div>{% endif %}
+{% if current_company.invoice_terms %}<div class="small mt-3 text-muted">{{ current_company.invoice_terms|linebreaksbr }}</div>{% endif %}
+{% endblock %}
