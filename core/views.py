@@ -1,6 +1,8 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import Group
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
@@ -9,12 +11,42 @@ from django.views import View
 from django.views.generic import FormView
 
 from .exceptions import BusinessRuleError
-from .forms import CompanySettingsForm, CompanyUserForm, ExchangeRateEditForm, ExchangeRateForm
+from .forms import CompanySettingsForm, CompanySetupForm, CompanyUserForm, ExchangeRateEditForm, ExchangeRateForm
 from .mixins import PageMetaMixin, ScopedListView, ScopedPermissionMixin, ScopedUpdateView
-from .models import ExchangeRate, RateSource, UserProfile
+from .models import Company, ExchangeRate, RateSource, UserProfile
 from .rates import fetch_market_rates, latest_rate, set_manual_rate, store_rates
-from .roles import ROLE_NAMES
+from .roles import ROLE_NAMES, make_company_admin
 from .tables import Column
+
+
+class CompanySetupView(LoginRequiredMixin, View):
+    """Shown to a superuser with no company (e.g. after `createsuperuser` on a fresh database)."""
+
+    template_name = "core/company_setup.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            if not request.user.is_superuser:
+                raise PermissionDenied("Only the system superuser can set up a company.")
+            if request.company is not None:
+                return redirect("dashboard")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get(self, request):
+        return render(request, self.template_name, {"form": CompanySetupForm(), "title": "Set up your company"})
+
+    def post(self, request):
+        form = CompanySetupForm(request.POST)
+        if not form.is_valid():
+            return render(request, self.template_name, {"form": form, "title": "Set up your company"})
+        with transaction.atomic():
+            if form.cleaned_data["action"] == CompanySetupForm.CREATE:
+                company = Company.objects.create(name=form.cleaned_data["name"].strip())
+            else:
+                company = form.cleaned_data["company"]
+            make_company_admin(request.user, company)
+        messages.success(request, f"You are now the administrator of {company}.")
+        return redirect("dashboard")
 
 
 class CompanySettingsView(ScopedPermissionMixin, View):

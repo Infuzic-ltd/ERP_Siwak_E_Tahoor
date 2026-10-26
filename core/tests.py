@@ -1,4 +1,5 @@
 import datetime
+import os
 from decimal import Decimal
 
 from django.test import TestCase
@@ -104,6 +105,48 @@ class UserDefinedRateTests(TestCase):
         self.client.login(username="sales_user", password="pass-12345")
         self.assertEqual(self.client.get(reverse("exchange_rate_list")).status_code, 200)
         self.assertEqual(self.set_rate("300").status_code, 403)
+
+
+class FreshInstallTests(TestCase):
+    """A fresh clone has an empty database: `createsuperuser` must lead to a working ERP, not a 403."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        self.superuser = get_user_model().objects.create_superuser("boss", password="pass-12345")
+        self.client.login(username="boss", password="pass-12345")
+
+    def test_superuser_without_company_is_sent_to_setup(self):
+        self.assertRedirects(self.client.get(reverse("dashboard")), reverse("company_setup"))
+        self.assertRedirects(self.client.get(reverse("sales_order_list")), reverse("company_setup"))
+
+    def test_setup_creates_company_and_opens_dashboard(self):
+        response = self.client.post(reverse("company_setup"), {"action": "create", "name": "Siwak-e-Tahoor"})
+        self.assertRedirects(response, reverse("dashboard"))
+        self.superuser.refresh_from_db()
+        self.assertEqual(self.superuser.profile.company.name, "Siwak-e-Tahoor")
+        self.assertTrue(self.superuser.groups.filter(name="Administrator").exists())
+        self.assertEqual(self.client.get(reverse("sales_order_list")).status_code, 200)
+
+    def test_setup_can_join_existing_company(self):
+        world = ErpWorld()
+        self.client.post(reverse("company_setup"), {"action": "join", "company": world.company.pk})
+        self.superuser.refresh_from_db()
+        self.assertEqual(self.superuser.profile.company, world.company)
+
+    def test_create_company_command_links_existing_superuser(self):
+        from django.core.management import call_command
+
+        call_command("create_company", name="Siwak-e-Tahoor", admin_username="boss", stdout=open(os.devnull, "w"))
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+
+    def test_normal_user_cannot_use_setup(self):
+        from django.contrib.auth import get_user_model
+
+        get_user_model().objects.create_user("clerk", password="pass-12345")
+        self.client.login(username="clerk", password="pass-12345")
+        self.assertEqual(self.client.get(reverse("company_setup")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 403)
 
 
 class TenantIsolationTests(TestCase):

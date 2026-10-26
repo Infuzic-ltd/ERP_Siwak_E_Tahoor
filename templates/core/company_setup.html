@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h2>{{ title }}</h2></div>
+<div class="card" style="max-width:720px">
+  <div class="card-body">
+    <p class="text-muted">
+      Your account (<b>{{ user.username }}</b>) is not linked to a company yet, which is normal on a new database.
+      Create your company, or join one that already exists. You will become its Administrator.
+    </p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <button type="submit" class="btn btn-primary mt-4"><i class="bi bi-building-check me-1"></i>Continue</button>
+    </form>
+    <hr>
+    <p class="small text-muted mb-0">
+      Want sample data instead? Stop the server and run <code>python manage.py seed_demo</code>, then log in as
+      <code>admin</code> / <code>Admin@12345</code>.
+    </p>
+  </div>
+</div>
+{% endblock %}

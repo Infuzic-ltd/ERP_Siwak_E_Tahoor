@@ -7,6 +7,8 @@ from fnmatch import fnmatch
 
 from django.contrib.auth.models import Group, Permission
 
+from .models import UserProfile
+
 ERP_APPS = [
     "core",
     "partners",
@@ -79,6 +81,14 @@ def _permission_matches(permission, patterns):
     allowed = any(fnmatch(key, p) for p in patterns if not p.startswith("!"))
     denied = any(fnmatch(key, p[1:]) for p in patterns if p.startswith("!"))
     return allowed and not denied
+
+
+def make_company_admin(user, company):
+    """Link ``user`` to ``company`` with the Administrator role (moves them if already linked elsewhere)."""
+    sync_roles()
+    UserProfile.objects.update_or_create(user=user, defaults={"company": company})
+    user.groups.remove(*Group.objects.filter(name__in=ROLE_NAMES))
+    user.groups.add(Group.objects.get(name="Administrator"))
 
 
 def sync_roles():

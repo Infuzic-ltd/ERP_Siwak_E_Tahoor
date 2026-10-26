@@ -131,6 +131,34 @@ class ExchangeRateEditForm(CompanyScopedModelForm):
         return validate_positive_rate(self.cleaned_data["rate"])
 
 
+class CompanySetupForm(BootstrapStyleMixin, forms.Form):
+    """First-run setup for a superuser who is not linked to any company."""
+
+    CREATE, JOIN = "create", "join"
+    action = forms.ChoiceField(
+        choices=[(CREATE, "Create a new company"), (JOIN, "Join an existing company")], initial=CREATE
+    )
+    name = forms.CharField(label="New company name", max_length=150, required=False)
+    company = forms.ModelChoiceField(
+        label="Existing company", queryset=Company.objects.filter(is_active=True), required=False
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.fields["company"].queryset.exists():
+            self.fields["action"].choices = self.fields["action"].choices[:1]
+            del self.fields["company"]
+        self.apply_bootstrap()
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("action") == self.CREATE and not (cleaned.get("name") or "").strip():
+            self.add_error("name", "Enter the company name.")
+        if cleaned.get("action") == self.JOIN and not cleaned.get("company"):
+            self.add_error("company", "Choose a company.")
+        return cleaned
+
+
 class CompanyUserForm(ErpForm):
     """Create or edit a user that belongs to the current company."""
 

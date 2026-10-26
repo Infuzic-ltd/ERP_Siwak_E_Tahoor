@@ -25,13 +25,21 @@ Open http://127.0.0.1:8000 and log in with one of the demo users:
 | `store`    | `Store@12345`    | Store         |
 | `accounts` | `Accounts@12345` | Accounts      |
 
+> **The database is not in git.** After cloning, the database is empty, so run `migrate` and then
+> **either** `seed_demo` (sample data) **or** create a company as shown below.
+> If you log in with a `createsuperuser` account that has no company, you are taken to a
+> **Set up your company** page where you can create one or join an existing one.
+
 For a real (non-demo) setup, skip `seed_demo` and run:
 
 ```powershell
 .\.venv\Scripts\python manage.py create_company --name "Siwak-e-Tahoor" --admin-username owner --admin-password "<strong password>"
 ```
 
-Run the tests with `python manage.py test` (50 tests).
+If the username already exists (for example one made with `createsuperuser`), `create_company` links that
+user as the company's Administrator, and `--admin-password` is not needed.
+
+Run the tests with `python manage.py test` (60 tests).
 
 ## Modules
 

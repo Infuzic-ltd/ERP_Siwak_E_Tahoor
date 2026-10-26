@@ -14,7 +14,13 @@ from .exceptions import BusinessRuleError
 class CompanyRequiredMixin(LoginRequiredMixin):
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated and request.company is None:
-            raise PermissionDenied("Your account is not linked to an active company.")
+            # Typical on a fresh database: a `createsuperuser` account has no company yet.
+            if request.user.is_superuser:
+                return redirect("company_setup")
+            raise PermissionDenied(
+                "Your account is not linked to a company yet. "
+                "Ask your ERP administrator to add you under Settings → Users & Roles."
+            )
         return super().dispatch(request, *args, **kwargs)
 
 
