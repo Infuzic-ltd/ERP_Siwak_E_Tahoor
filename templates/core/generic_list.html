@@ -28,10 +28,11 @@
   {% endif %}
   <div class="table-responsive">
     <table class="table table-hover">
-      <thead><tr>{% for col in columns %}<th class="{% if col.align == 'end' %}num{% endif %}">{{ col.label }}</th>{% endfor %}{% block extra_head_cells %}{% endblock %}</tr></thead>
+      <thead><tr>{% block leading_head_cells %}{% endblock %}{% for col in columns %}<th class="{% if col.align == 'end' %}num{% endif %}">{{ col.label }}</th>{% endfor %}{% block extra_head_cells %}{% endblock %}</tr></thead>
       <tbody>
         {% for obj in object_list %}
           <tr>
+            {% block leading_cells %}{% endblock %}
             {% for col in columns %}<td class="{% if col.align == 'end' %}num{% endif %}">{% cell obj col %}</td>{% endfor %}
             {% block extra_cells %}{% endblock %}
           </tr>

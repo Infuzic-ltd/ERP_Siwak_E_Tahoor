@@ -5,8 +5,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views import View
 
+from core.currency import BASE_CURRENCY
 from core.documents import DocumentFormView, item_price_map
 from core.exceptions import BusinessRuleError
+from core.rates import latest_rates
 from core.mixins import ActionView, ScopedDetailView, ScopedListView, ScopedPermissionMixin
 from core.rates import get_rate
 from core.tables import Column
@@ -54,7 +56,8 @@ class SalesOrderFormView(DocumentFormView):
 
     def get_extra_context(self):
         items = Item.objects.filter(company=self.request.company, is_active=True)
-        return {"item_prices": item_price_map(items), "price_mode": "sale"}
+        rates = {code: str(rate.rate) for code, rate in latest_rates(self.request.company).items()}
+        return {"item_prices": item_price_map(items), "price_mode": "sale", "currency_rates": rates}
 
     def after_save(self, order):
         # The rate is deliberately left blank on drafts: confirmation locks the rate of the order
@@ -290,8 +293,10 @@ class InvoiceDetailView(ScopedDetailView):
         context = super().get_context_data(**kwargs)
         context["lines"] = self.object.lines.select_related("item", "batch")
         context["payments"] = self.object.payments.all()
-        try:
-            context["usd_rate_today"] = get_rate(self.request.company, "USD")
-        except BusinessRuleError:
-            context["usd_rate_today"] = None
+        context["today_rate"] = None
+        if self.object.currency != BASE_CURRENCY:
+            try:
+                context["today_rate"] = get_rate(self.request.company, self.object.currency)
+            except BusinessRuleError:
+                pass
         return context

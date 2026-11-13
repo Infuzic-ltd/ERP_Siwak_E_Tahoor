@@ -8,14 +8,14 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="{% static 'css/erp.css' %}" rel="stylesheet">
+  <link href="{% static 'css/erp.css' %}?v={{ asset_version }}" rel="stylesheet">
   {% block extra_head %}{% endblock %}
 </head>
 <body>
 <div class="app">
   <aside class="sidebar">
     <a class="brand" href="{% url 'dashboard' %}">
-      {% include "includes/logo.html" with size=38 %}
+      {% if current_company.logo %}<img src="{{ current_company.logo.url }}" alt="" class="brand-logo">{% else %}{% include "includes/logo.html" with size=38 %}{% endif %}
       <div><b>SIWAK-E-TAHOOR</b><span>SOLUTION ERP</span></div>
     </a>
 
@@ -78,13 +78,21 @@
       {% endif %}
     </nav>
 
+    {% if current_company %}
     <div class="currency-box">
-      <div class="d-flex justify-content-between"><span>Base currency</span><b>PKR</b></div>
-      <div class="d-flex justify-content-between mt-1">
-        <span>1 USD</span><b>{% if usd_rate %}{{ usd_rate.rate|floatformat:"2g" }} PKR{% else %}—{% endif %}</b>
-      </div>
-      {% if usd_rate %}<div class="mt-1" style="font-size:10.5px">as of {{ usd_rate.date|date:"d M Y" }}</div>{% endif %}
+      <small>Base currency</small>
+      <div class="cur-sel">{% currency_badge "PKR" 28 %}PKR</div>
+      <small>Also view in</small>
+      <form method="post" action="{% url 'set_display_currency' %}" class="cur-sel">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        {% currency_badge fx_code 28 %}
+        <select name="currency" class="cur-select" onchange="this.form.submit()" aria-label="Also view in">
+          {% for code, label in fx_choices %}<option value="{{ code }}" {% if code == fx_code %}selected{% endif %}>{{ code }}</option>{% endfor %}
+        </select>
+      </form>
+      <div class="cur-rate">1 {{ fx_code }} = {% if fx %}{{ fx.rate|floatformat:"2g" }} PKR · {{ fx.date|date:"d M" }}{% else %}no rate yet{% endif %}</div>
     </div>
+    {% endif %}
 
     <div class="user-box dropup">
       <div class="avatar">{{ user|initials }}</div>
@@ -107,11 +115,18 @@
       <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-label="Menu"><i class="bi bi-list"></i></button>
       <h1>{% block topbar_title %}{{ current_company.name|default:"Siwak-e-Tahoor" }} · ERP &amp; Supply Chain{% endblock %}</h1>
       <div class="ms-auto d-flex gap-2 align-items-center">
+        {% if current_company %}
         <a class="rate-chip optional text-reset" title="Exchange rates"
-           href="{% if perms.core.view_exchangerate %}{% url 'exchange_rate_list' %}{% else %}#{% endif %}">
-          <i class="bi bi-currency-exchange text-success"></i>
-          <div><b>USD → PKR</b>{% if usd_rate %}1 USD = {{ usd_rate.rate|floatformat:"2g" }} PKR{% else %}No rate yet{% endif %}</div>
+           href="{% if perms.core.view_exchangerate %}{% url 'exchange_rate_list' %}?currency={{ fx_code }}{% else %}#{% endif %}">
+          {% currency_badge "PKR" 26 %}
+          <div><b>PKR</b>Base currency</div>
         </a>
+        <a class="rate-chip optional text-reset" title="Exchange rates"
+           href="{% if perms.core.view_exchangerate %}{% url 'exchange_rate_list' %}?currency={{ fx_code }}{% else %}#{% endif %}">
+          {% currency_badge fx_code 26 %}
+          <div><b>{{ fx_code }}</b>{% if fx %}1 {{ fx_code }} = {{ fx.rate|floatformat:"2g" }} PKR{% else %}No rate yet{% endif %}</div>
+        </a>
+        {% endif %}
         <div class="avatar" title="{{ user.username }}" style="width:32px;height:32px;font-size:12px">{{ user|initials }}</div>
       </div>
     </header>
@@ -127,7 +142,7 @@
   </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="{% static 'js/erp.js' %}"></script>
+<script src="{% static 'js/erp.js' %}?v={{ asset_version }}"></script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

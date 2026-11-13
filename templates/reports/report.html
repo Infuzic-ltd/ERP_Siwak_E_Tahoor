@@ -21,12 +21,12 @@
     <thead><tr>{% for c in result.columns %}<th class="{% if c.fmt and c.fmt != 'date' %}num{% endif %}">{{ c.label }}</th>{% endfor %}</tr></thead>
     <tbody>
       {% for row in rows %}<tr>{% for value, c in row %}
-        <td class="{% if c.fmt and c.fmt != 'date' %}num{% endif %}">{% include "reports/_value.html" with value=value fmt=c.fmt %}</td>
+        <td class="{% if c.fmt and c.fmt != 'date' %}num{% endif %}">{% include "reports/_value.html" with value=value fmt=c.fmt cur=c.currency %}</td>
       {% endfor %}</tr>
       {% empty %}<tr><td colspan="{{ result.columns|length }}" class="empty">No data for this period.</td></tr>{% endfor %}
     </tbody>
     {% if totals %}<tfoot><tr>{% for value, c in totals %}
-      <td class="{% if c.fmt and c.fmt != 'date' %}num{% endif %}">{% include "reports/_value.html" with value=value fmt=c.fmt %}</td>
+      <td class="{% if c.fmt and c.fmt != 'date' %}num{% endif %}">{% include "reports/_value.html" with value=value fmt=c.fmt cur=c.currency %}</td>
     {% endfor %}</tr></tfoot>{% endif %}
   </table></div>
 </div>

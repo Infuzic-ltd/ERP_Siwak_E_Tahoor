@@ -5,16 +5,18 @@ from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils import timezone
 from django.views import View
 from django.views.generic import FormView
 
+from .currency import DISPLAY_CURRENCY_SESSION_KEY, FOREIGN_CURRENCIES, display_currency
 from .exceptions import BusinessRuleError
 from .forms import CompanySettingsForm, CompanySetupForm, CompanyUserForm, ExchangeRateEditForm, ExchangeRateForm
 from .mixins import PageMetaMixin, ScopedListView, ScopedPermissionMixin, ScopedUpdateView
 from .models import Company, ExchangeRate, RateSource, UserProfile
-from .rates import fetch_market_rates, latest_rate, set_manual_rate, store_rates
+from .rates import fetch_market_rates, latest_rate, latest_rates, set_manual_rate, store_rates
 from .roles import ROLE_NAMES, make_company_admin
 from .tables import Column
 
@@ -58,7 +60,7 @@ class CompanySettingsView(ScopedPermissionMixin, View):
         return render(request, self.template_name, {"form": form, "title": "Company Settings"})
 
     def post(self, request):
-        form = CompanySettingsForm(request.POST, instance=request.company, company=request.company)
+        form = CompanySettingsForm(request.POST, request.FILES, instance=request.company, company=request.company)
         if form.is_valid():
             form.save()
             messages.success(request, "Company settings updated.")
@@ -158,6 +160,11 @@ class ExchangeRateListView(ScopedListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["today"] = timezone.localdate()
+        # Lets the quick form pre-fill the current rate of whichever currency is picked.
+        context["latest_rate_map"] = {
+            code: str(rate.rate) for code, rate in latest_rates(self.request.company).items()
+        }
+        context["quick_currency"] = self.request.GET.get("currency") or display_currency(self.request)
         return context
 
 
@@ -176,7 +183,7 @@ class ExchangeRateSetView(ScopedPermissionMixin, PageMetaMixin, FormView):
         return kwargs
 
     def get_initial(self):
-        currency = self.request.GET.get("currency", "USD")
+        currency = self.request.GET.get("currency") or display_currency(self.request)
         current = latest_rate(self.request.company, currency)
         return {"currency": currency, "date": timezone.localdate(), "rate": current.rate if current else None}
 
@@ -213,6 +220,19 @@ class ExchangeRateUpdateView(ScopedUpdateView):
         # An edited rate is the user's own number; the daily auto-fetch must not overwrite it.
         form.instance.source = RateSource.MANUAL
         return super().form_valid(form)
+
+
+class SetDisplayCurrencyView(ScopedPermissionMixin, View):
+    """Remember which second currency (besides PKR) this user wants to see figures in."""
+
+    def post(self, request):
+        code = request.POST.get("currency", "")
+        if code in FOREIGN_CURRENCIES:
+            request.session[DISPLAY_CURRENCY_SESSION_KEY] = code
+        next_url = request.POST.get("next", "")
+        if not url_has_allowed_host_and_scheme(next_url, {request.get_host()}, request.is_secure()):
+            next_url = reverse("dashboard")
+        return redirect(next_url)
 
 
 class FetchExchangeRatesView(ScopedPermissionMixin, View):

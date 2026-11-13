@@ -25,7 +25,8 @@ AGING_BUCKETS = ((0, "Current"), (30, "1-30 days"), (60, "31-60 days"), (90, "61
 @dataclass
 class Col:
     label: str
-    fmt: str = ""  # "" | pkr | money | qty | date | percent | usd
+    fmt: str = ""  # "" | pkr | money | qty | date | percent | fx
+    currency: str = ""  # for fmt "fx": the display currency code
 
 
 @dataclass
@@ -52,12 +53,12 @@ def _margin(profit, revenue):
     return (profit / revenue * 100) if revenue else ZERO
 
 
-def _usd_rate(company):
-    rate = latest_rate(company, "USD")
+def _fx_rate(company, code):
+    rate = latest_rate(company, code)
     return rate.rate if rate else None
 
 
-def sales_register(company, start, end):
+def sales_register(company, start, end, fx_code="USD"):
     invoices = (
         SalesInvoice.objects.filter(company=company, date__range=(start, end))
         .select_related("customer", "sales_order")
@@ -78,8 +79,8 @@ def sales_register(company, start, end):
     )
 
 
-def profit_by_customer(company, start, end):
-    usd = _usd_rate(company)
+def profit_by_customer(company, start, end, fx_code="USD"):
+    fx_rate = _fx_rate(company, fx_code)
     data = (
         SalesInvoice.objects.filter(company=company, date__range=(start, end))
         .values("customer__name", "customer__country")
@@ -90,20 +91,20 @@ def profit_by_customer(company, start, end):
     for row in data:
         profit = row["revenue"] - row["cost"]
         rows.append([row["customer__name"], row["customer__country"], row["invoices"], row["revenue"],
-                     row["revenue"] / usd if usd else None, row["cost"], profit, _margin(profit, row["revenue"])])
+                     row["revenue"] / fx_rate if fx_rate else None, row["cost"], profit, _margin(profit, row["revenue"])])
         totals = [totals[0] + row["revenue"], totals[1] + row["cost"], totals[2] + profit]
     return ReportResult(
         columns=[Col("Customer"), Col("Country"), Col("Invoices", "qty"), Col("Revenue (PKR)", "pkr"),
-                 Col("Revenue (USD)", "usd"), Col("COGS (PKR)", "pkr"), Col("Gross Profit (PKR)", "pkr"),
+                 Col(f"Revenue ({fx_code})", "fx", fx_code), Col("COGS (PKR)", "pkr"), Col("Gross Profit (PKR)", "pkr"),
                  Col("Margin", "percent")],
         rows=rows,
-        totals=["Total", "", "", totals[0], totals[0] / usd if usd else None, totals[1], totals[2],
+        totals=["Total", "", "", totals[0], totals[0] / fx_rate if fx_rate else None, totals[1], totals[2],
                 _margin(totals[2], totals[0])],
-        note="USD figures use the latest USD rate." if usd else "Add a USD rate to see USD figures.",
+        note=f"{fx_code} figures use the latest {fx_code} rate." if fx_rate else f"Add a {fx_code} rate to see {fx_code} figures.",
     )
 
 
-def profit_by_product(company, start, end):
+def profit_by_product(company, start, end, fx_code="USD"):
     data = (
         SalesInvoiceLine.objects.filter(invoice__company=company, invoice__date__range=(start, end))
         .values("item__sku", "item__name")
@@ -124,7 +125,7 @@ def profit_by_product(company, start, end):
     )
 
 
-def profit_and_loss(company, start, end):
+def profit_and_loss(company, start, end, fx_code="USD"):
     sales = SalesInvoice.objects.filter(company=company, date__range=(start, end)).aggregate(
         revenue=Sum("total_pkr"), cost=Sum("cost_pkr")
     )
@@ -178,15 +179,15 @@ def _aging(company, model, party_field, as_of):
                         note="Outstanding converted to PKR at each document's locked rate; days past due date.")
 
 
-def receivables_aging(company, start, end):
+def receivables_aging(company, start, end, fx_code="USD"):
     return _aging(company, SalesInvoice, "customer", end)
 
 
-def payables_aging(company, start, end):
+def payables_aging(company, start, end, fx_code="USD"):
     return _aging(company, GoodsReceipt, "supplier", end)
 
 
-def cash_flow(company, start, end):
+def cash_flow(company, start, end, fx_code="USD"):
     receipts = (
         Payment.objects.filter(company=company, date__range=(start, end), direction=PaymentDirection.IN)
         .annotate(month=TruncMonth("date")).values("month").annotate(total=Sum("amount_pkr"))
@@ -220,7 +221,7 @@ def cash_flow(company, start, end):
     )
 
 
-def purchase_register(company, start, end):
+def purchase_register(company, start, end, fx_code="USD"):
     receipts = (
         GoodsReceipt.objects.filter(company=company, date__range=(start, end))
         .select_related("supplier", "purchase_order")
@@ -236,24 +237,24 @@ def purchase_register(company, start, end):
     )
 
 
-def stock_valuation(company, start, end):
-    usd = _usd_rate(company)
+def stock_valuation(company, start, end, fx_code="USD"):
+    fx_rate = _fx_rate(company, fx_code)
     items = items_with_stock(company).filter(is_active=True).order_by("category", "name")
     rows, total = [], ZERO
     for item in items:
         value = item.on_hand * item.avg_cost
         total += value
         rows.append([item.sku, item.name, item.get_category_display(), item.on_hand, item.get_unit_display(),
-                     item.avg_cost, value, value / usd if usd else None])
+                     item.avg_cost, value, value / fx_rate if fx_rate else None])
     return ReportResult(
         columns=[Col("SKU"), Col("Item"), Col("Category"), Col("On Hand", "qty"), Col("Unit"),
-                 Col("Avg Cost (PKR)", "pkr"), Col("Value (PKR)", "pkr"), Col("Value (USD)", "usd")],
+                 Col("Avg Cost (PKR)", "pkr"), Col("Value (PKR)", "pkr"), Col(f"Value ({fx_code})", "fx", fx_code)],
         rows=rows,
-        totals=["Total", "", "", "", "", "", total, total / usd if usd else None],
+        totals=["Total", "", "", "", "", "", total, total / fx_rate if fx_rate else None],
     )
 
 
-def low_stock(company, start, end):
+def low_stock(company, start, end, fx_code="USD"):
     rows = [[i.sku, i.name, i.get_category_display(), i.on_hand, i.reorder_level, i.reorder_qty,
              i.preferred_supplier.name if i.preferred_supplier else "—"] for i in low_stock_items(company)]
     return ReportResult(
@@ -263,7 +264,7 @@ def low_stock(company, start, end):
     )
 
 
-def dead_stock(company, start, end):
+def dead_stock(company, start, end, fx_code="USD"):
     rows = [[i.sku, i.name, i.on_hand, i.last_movement, i.on_hand * i.avg_cost] for i in dead_stock_items(company)]
     return ReportResult(
         columns=[Col("SKU"), Col("Item"), Col("On Hand", "qty"), Col("Last Movement", "date"),
@@ -273,7 +274,7 @@ def dead_stock(company, start, end):
     )
 
 
-def expiry_report(company, start, end):
+def expiry_report(company, start, end, fx_code="USD"):
     today = timezone.localdate()
     rows = []
     for batch in expiring_batches(company):
@@ -289,7 +290,7 @@ def expiry_report(company, start, end):
     )
 
 
-def overdue_purchase_orders(company, start, end):
+def overdue_purchase_orders(company, start, end, fx_code="USD"):
     today = timezone.localdate()
     orders = (
         PurchaseOrder.objects.filter(

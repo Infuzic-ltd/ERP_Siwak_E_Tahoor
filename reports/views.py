@@ -10,6 +10,7 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.views import View
 
+from core.currency import display_currency
 from core.mixins import CompanyRequiredMixin, ScopedPermissionMixin
 from core.rates import latest_rate
 from core.utils import add_months, parse_date
@@ -34,13 +35,13 @@ class DashboardView(CompanyRequiredMixin, View):
     def get(self, request):
         company, user = request.company, request.user
         today = timezone.localdate()
-        usd = latest_rate(company, "USD")
-        context = {"title": "Dashboard", "usd": usd}
+        fx = latest_rate(company, display_currency(request))
+        context = {"title": "Dashboard"}
 
         if user.has_perm("inventory.view_item"):
             value = inventory_value(company)
             context["inventory_value"] = value
-            context["inventory_value_usd"] = value / usd.rate if usd else None
+            context["inventory_value_fx"] = value / fx.rate if fx else None
             context["low_stock"] = list(low_stock_items(company)[:ALERT_LIMIT])
             context["expiring"] = list(expiring_batches(company)[:ALERT_LIMIT])
 
@@ -147,7 +148,7 @@ class ReportView(CompanyRequiredMixin, View):
         end = parse_date(request.GET.get("to"), today)
         if start > end:
             start, end = end, start
-        result = report.build(request.company, start, end)
+        result = report.build(request.company, start, end, display_currency(request))
         if request.GET.get("export") == "csv":
             return self.csv_response(report, result, start, end)
         return render(

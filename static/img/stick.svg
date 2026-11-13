@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" role="img" aria-label="Miswak stick">
+  <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9c48a"/><stop offset="1" stop-color="#9b6630"/></linearGradient></defs>
+  <rect x="2" y="14" width="32" height="6" rx="3" fill="url(#s)" transform="rotate(-38 17 17)"/>
+  <path d="M27 6 l3 -2 M28 8 l3 -1 M26 5 l1 -3" stroke="#c8924f" stroke-width="1" stroke-linecap="round"/>
+</svg>

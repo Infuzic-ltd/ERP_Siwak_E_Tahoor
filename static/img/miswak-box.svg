@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 246 256" role="img" aria-label="Miswak box (placeholder)">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6f5f1"/><stop offset="1" stop-color="#ebe8e1"/></linearGradient>
+    <linearGradient id="stk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9c48a"/><stop offset=".5" stop-color="#c8924f"/><stop offset="1" stop-color="#9b6630"/></linearGradient>
+    <linearGradient id="bxF" x1="0" x2="1"><stop offset="0" stop-color="#f3f0e6"/><stop offset="1" stop-color="#e4dfd1"/></linearGradient>
+  </defs>
+  <rect width="246" height="256" fill="url(#bg)"/>
+  <ellipse cx="125" cy="215" rx="105" ry="16" fill="#000" opacity=".08"/>
+  <polygon points="18,95 140,40 180,70 58,125" fill="#ecebe2"/>
+  <polygon points="18,95 58,125 58,200 18,170" fill="#1f3a2a"/>
+  <polygon points="58,125 180,70 180,145 58,200" fill="url(#bxF)"/>
+  <path d="M64 134 q10 -18 26 -22 q-8 14 -26 22z M150 86 q14 -6 24 -2 q-10 10 -24 2z" fill="#6f9a5a" opacity=".8"/>
+  <text x="80" y="160" transform="rotate(-24 80 160)" font-family="Georgia,serif" font-size="20" font-weight="700" fill="#2b3b2e">MISWAK</text>
+  <text x="88" y="170" transform="rotate(-24 88 170)" font-family="Arial,sans-serif" font-size="6" fill="#3d4a3f">NATURAL TOOTHBRUSH</text>
+  <rect x="30" y="150" width="175" height="14" rx="7" fill="url(#stk)" transform="rotate(-18 118 157)"/>
+  <rect x="40" y="168" width="170" height="14" rx="7" fill="url(#stk)" transform="rotate(-18 125 175)"/>
+  <rect x="50" y="183" width="165" height="14" rx="7" fill="url(#stk)" transform="rotate(-18 130 190)"/>
+  <rect x="60" y="198" width="160" height="14" rx="7" fill="url(#stk)" transform="rotate(-18 140 205)"/>
+  <g transform="rotate(-18 190 200)">
+    <rect x="150" y="182" width="78" height="44" rx="2" fill="#eee7d2" stroke="#d6cbb0"/>
+    <text x="189" y="200" text-anchor="middle" font-family="Georgia,serif" font-size="9" fill="#3a3a2c">THANK YOU</text>
+    <text x="189" y="210" text-anchor="middle" font-family="Arial,sans-serif" font-size="4.5" fill="#666">FOR CHOOSING</text>
+    <text x="189" y="219" text-anchor="middle" font-family="Georgia,serif" font-size="6" fill="#3a3a2c">NATURAL</text>
+  </g>
+</svg>

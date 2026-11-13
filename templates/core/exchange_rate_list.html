@@ -10,32 +10,51 @@
 {% block before_table %}
 {% if perms.core.add_exchangerate %}
 <div class="card mb-3">
-  <div class="card-header">Set USD rate yourself
-    <span class="small text-muted fw-normal">Current: {% if usd_rate %}1 USD = {{ usd_rate.rate|floatformat:"4g" }} PKR ({{ usd_rate.get_source_display }}, {{ usd_rate.date|date:"d M Y" }}){% else %}not set{% endif %}</span>
+  <div class="card-header">Set a rate yourself
+    <span class="small text-muted fw-normal">Pick any currency; its latest rate is filled in for you to change.</span>
   </div>
   <div class="card-body">
     <form method="post" action="{% url 'exchange_rate_create' %}" class="row g-2 align-items-end">
       {% csrf_token %}
-      <input type="hidden" name="currency" value="USD">
-      <div class="col-sm-4 col-lg-3">
+      <div class="col-sm-6 col-lg-3">
+        <label class="form-label mb-1 small" for="quick-currency">Currency</label>
+        <select id="quick-currency" name="currency" class="form-select form-select-sm">
+          {% for code, label in fx_choices %}<option value="{{ code }}" {% if code == quick_currency %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-lg-3">
         <label class="form-label mb-1 small" for="quick-date">Date</label>
         <input type="date" id="quick-date" name="date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" class="form-control form-control-sm" required>
       </div>
-      <div class="col-sm-4 col-lg-3">
-        <label class="form-label mb-1 small" for="quick-rate">1 USD = ? PKR</label>
-        <input type="number" id="quick-rate" name="rate" step="0.0001" min="0.0001" value="{{ usd_rate.rate|default_if_none:''|stringformat:'s' }}" class="form-control form-control-sm" required>
+      <div class="col-sm-6 col-lg-3">
+        <label class="form-label mb-1 small" for="quick-rate">1 <span id="quick-code">{{ quick_currency }}</span> = ? PKR</label>
+        <input type="number" id="quick-rate" name="rate" step="0.0001" min="0.0001" class="form-control form-control-sm" required>
       </div>
-      <div class="col-sm-4 col-lg-3">
-        <button class="btn btn-primary btn-sm w-100"><i class="bi bi-check2 me-1"></i>Save USD rate</button>
+      <div class="col-sm-6 col-lg-3">
+        <button class="btn btn-primary btn-sm w-100"><i class="bi bi-check2 me-1"></i>Save rate</button>
       </div>
     </form>
   </div>
 </div>
+{{ latest_rate_map|json_script:"latest-rates" }}
+<script>
+  (function () {
+    var rates = JSON.parse(document.getElementById("latest-rates").textContent);
+    var select = document.getElementById("quick-currency");
+    function fill() {
+      document.getElementById("quick-code").textContent = select.value;
+      document.getElementById("quick-rate").value = rates[select.value] || "";
+    }
+    select.addEventListener("change", fill);
+    fill();
+  })();
+</script>
 {% endif %}
 <div class="note-bar mb-3"><i class="bi bi-info-circle me-1"></i>
   A rate you set or edit is marked <b>Manual</b> and is never replaced by the daily auto-fetch.
   Orders use the rate of their order date and lock it on confirmation, so changing a rate later never alters
   confirmed orders, invoices or payments. Draft orders pick up the rate when they are confirmed.
+  To see figures in another currency across the ERP, change <b>Also view in</b> in the sidebar.
 </div>
 {% endblock %}
 {% block extra_head_cells %}{% if perms.core.change_exchangerate %}<th></th>{% endif %}{% endblock %}

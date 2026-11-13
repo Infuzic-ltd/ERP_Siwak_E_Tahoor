@@ -43,7 +43,7 @@
   <div><small>Revenue (PKR)</small><span>{{ object.total_pkr|pkr }}</span></div>
   <div><small>COGS (PKR)</small><span>{{ object.cost_pkr|pkr }}</span></div>
   <div><small>Gross profit (PKR)</small><span class="text-ok">{{ object.profit_pkr|pkr }}</span></div>
-  {% if object.currency == "USD" and usd_rate_today %}<div><small>Value at today's rate</small><span>{{ object.outstanding|multiply:usd_rate_today|pkr }} outstanding</span></div>{% endif %}
+  {% if today_rate %}<div><small>Outstanding at today's rate</small><span>{{ object.outstanding|multiply:today_rate|pkr }}</span></div>{% endif %}
 </div></div>
 {% endif %}
 {% if payments %}

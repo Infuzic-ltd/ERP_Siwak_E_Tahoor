@@ -2,6 +2,7 @@ import urllib.parse
 from decimal import Decimal, InvalidOperation
 
 from django import template
+from django.templatetags.static import static
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
@@ -89,6 +90,20 @@ def percent(value):
 def status_badge(code, label=None):
     color = STATUS_COLORS.get(str(code), "secondary")
     return format_html('<span class="badge rounded-pill text-bg-{}">{}</span>', color, label or code)
+
+
+CURRENCY_FLAGS = {"PKR": "img/flag-pk.svg", "USD": "img/flag-us.svg"}
+
+
+@register.simple_tag
+def currency_badge(code, size=22):
+    """Round flag for PKR/USD, a code badge for other currencies."""
+    if code in CURRENCY_FLAGS:
+        return format_html(
+            '<img src="{}" alt="{}" width="{}" height="{}" class="cur-flag">',
+            static(CURRENCY_FLAGS[code]), code, size, size,
+        )
+    return format_html('<span class="cur-flag cur-code" style="width:{}px;height:{}px">{}</span>', size, size, code[:2])
 
 
 @register.filter

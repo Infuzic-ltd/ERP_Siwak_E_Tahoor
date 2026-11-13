@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Company, CompanyScopedModel
+from core.validators import validate_image_size
 
 
 class ItemCategory(models.TextChoices):
@@ -51,6 +52,10 @@ class Item(CompanyScopedModel):
     category = models.CharField(max_length=10, choices=ItemCategory.choices)
     unit = models.CharField(max_length=6, choices=Unit.choices, default=Unit.PCS)
     description = models.TextField(blank=True)
+    image = models.ImageField(
+        upload_to="items/", blank=True, validators=[validate_image_size],
+        help_text="Product photo (PNG/JPG, max 2 MB). A placeholder is shown until one is uploaded.",
+    )
     hs_code = models.CharField("HS code", max_length=20, blank=True, help_text="Customs tariff code for exports.")
     standard_cost = models.DecimalField(
         max_digits=18, decimal_places=4, default=0, help_text="Expected purchase/production cost per unit (PKR)."

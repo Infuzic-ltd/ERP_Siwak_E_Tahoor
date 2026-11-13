@@ -5,6 +5,7 @@ import urllib.request
 from decimal import Decimal
 
 from django.conf import settings
+from django.db.models import Max, Q
 from django.utils import timezone
 
 from .currency import BASE_CURRENCY, FOREIGN_CURRENCIES, RATE_PLACES
@@ -58,13 +59,22 @@ def latest_rate(company, currency):
 
 
 def latest_rates(company):
-    """{currency: ExchangeRate} with the most recent rate per foreign currency."""
-    result = {}
-    for currency in FOREIGN_CURRENCIES:
-        rate = latest_rate(company, currency)
-        if rate:
-            result[currency] = rate
-    return result
+    """{currency: ExchangeRate} with the most recent rate per foreign currency.
+
+    Two queries however many currencies or years of history exist: the latest date per
+    currency (grouped, uses idx_rate_lookup), then exactly those rows.
+    """
+    latest_dates = (
+        ExchangeRate.objects.filter(company=company, currency__in=FOREIGN_CURRENCIES)
+        .values("currency")
+        .annotate(latest=Max("date"))
+    )
+    condition = Q()
+    for row in latest_dates:
+        condition |= Q(currency=row["currency"], date=row["latest"])
+    if not condition:
+        return {}
+    return {rate.currency: rate for rate in ExchangeRate.objects.filter(condition, company=company)}
 
 
 def fetch_market_rates():

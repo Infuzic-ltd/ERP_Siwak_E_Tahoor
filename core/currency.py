@@ -10,18 +10,37 @@ CURRENCY_CHOICES = [
     ("GBP", "GBP - British Pound"),
     ("AED", "AED - UAE Dirham"),
     ("SAR", "SAR - Saudi Riyal"),
+    ("QAR", "QAR - Qatari Riyal"),
+    ("KWD", "KWD - Kuwaiti Dinar"),
+    ("OMR", "OMR - Omani Rial"),
+    ("BHD", "BHD - Bahraini Dinar"),
+    ("CNY", "CNY - Chinese Yuan"),
+    ("CAD", "CAD - Canadian Dollar"),
+    ("AUD", "AUD - Australian Dollar"),
+    ("MYR", "MYR - Malaysian Ringgit"),
+    ("TRY", "TRY - Turkish Lira"),
 ]
 CURRENCY_CODES = [code for code, _ in CURRENCY_CHOICES]
 FOREIGN_CURRENCIES = [code for code in CURRENCY_CODES if code != BASE_CURRENCY]
+FOREIGN_CURRENCY_CHOICES = [choice for choice in CURRENCY_CHOICES if choice[0] != BASE_CURRENCY]
 
 CURRENCY_SYMBOLS = {
     "PKR": "₨",
     "USD": "$",
     "EUR": "€",
     "GBP": "£",
-    "AED": "AED",
-    "SAR": "SAR",
+    "CNY": "¥",
+    "TRY": "₺",
 }
+
+# The second currency the user views figures in (dashboard, top bar, PKR/… toggles).
+DEFAULT_DISPLAY_CURRENCY = "USD"
+DISPLAY_CURRENCY_SESSION_KEY = "display_currency"
+
+
+def display_currency(request):
+    code = request.session.get(DISPLAY_CURRENCY_SESSION_KEY, DEFAULT_DISPLAY_CURRENCY)
+    return code if code in FOREIGN_CURRENCIES else DEFAULT_DISPLAY_CURRENCY
 
 MONEY_PLACES = Decimal("0.01")
 RATE_PLACES = Decimal("0.0001")

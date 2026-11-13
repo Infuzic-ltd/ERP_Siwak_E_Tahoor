@@ -26,6 +26,7 @@ class ItemForm(CompanyScopedModelForm):
             "shelf_life_months",
             "track_batches",
             "is_active",
+            "image",
             "description",
         ]
         widgets = {"description": forms.Textarea}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30" role="img" aria-label="United States">
+  <rect width="30" height="30" fill="#fff"/>
+  <g fill="#b22234">
+    <rect y="0" width="30" height="2.3"/><rect y="4.6" width="30" height="2.3"/><rect y="9.2" width="30" height="2.3"/>
+    <rect y="13.8" width="30" height="2.3"/><rect y="18.4" width="30" height="2.3"/><rect y="23" width="30" height="2.3"/>
+    <rect y="27.6" width="30" height="2.4"/>
+  </g>
+  <rect width="14" height="16" fill="#3c3b6e"/>
+</svg>

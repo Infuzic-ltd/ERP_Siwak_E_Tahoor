@@ -11,5 +11,6 @@ urlpatterns = [
     path("settings/rates/", views.ExchangeRateListView.as_view(), name="exchange_rate_list"),
     path("settings/rates/new/", views.ExchangeRateSetView.as_view(), name="exchange_rate_create"),
     path("settings/rates/<int:pk>/edit/", views.ExchangeRateUpdateView.as_view(), name="exchange_rate_edit"),
+    path("settings/display-currency/", views.SetDisplayCurrencyView.as_view(), name="set_display_currency"),
     path("settings/rates/fetch/", views.FetchExchangeRatesView.as_view(), name="exchange_rate_fetch"),
 ]

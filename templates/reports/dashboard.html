@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load erp_tags %}
+{% load erp_tags inventory_tags %}
 {% block content %}
 
 {# ---------------- KPI cards ---------------- #}
@@ -11,10 +11,10 @@
       <div class="ico ico-green"><i class="bi bi-box-seam"></i></div></div>
   </div>
   <div class="col-sm-6 col-xl">
-    <div class="card kpi"><h6>Total Inventory Value (USD)</h6>
-      <div class="val">{% if inventory_value_usd is not None %}{{ inventory_value_usd|money:"USD" }}{% else %}—{% endif %}</div>
-      <div class="sub">{% if usd %}1 USD = {{ usd.rate|floatformat:"2g" }} PKR{% else %}<a href="{% url 'exchange_rate_list' %}">Add USD rate</a>{% endif %}</div>
-      <div class="ico ico-blue"><i class="bi bi-currency-dollar"></i></div></div>
+    <div class="card kpi"><h6>Total Inventory Value ({{ fx_code }})</h6>
+      <div class="val">{% if inventory_value_fx is not None %}{{ inventory_value_fx|money:fx_code }}{% else %}—{% endif %}</div>
+      <div class="sub">{% if fx %}1 {{ fx_code }} = {{ fx.rate|floatformat:"2g" }} PKR{% else %}<a href="{% url 'exchange_rate_create' %}?currency={{ fx_code }}">Add {{ fx_code }} rate</a>{% endif %}</div>
+      <div class="ico ico-blue"><i class="bi bi-currency-exchange"></i></div></div>
   </div>
   {% endif %}
   {% if capacity %}
@@ -51,8 +51,8 @@
     <div class="sub"><a href="{% url 'report' 'receivables-aging' %}">Aging report</a></div><div class="ico ico-green"><i class="bi bi-cash-stack"></i></div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="card kpi"><h6>Overdue Invoices</h6><div class="val">{{ overdue_invoices }}</div>
     <div class="sub"><a href="{% url 'invoice_list' %}?payment_status=UNPAID">Follow up</a></div><div class="ico ico-red"><i class="bi bi-alarm"></i></div></div></div>
-  <div class="col-sm-6 col-xl-3"><div class="card kpi"><h6>USD → PKR (today)</h6><div class="val">{% if usd %}{{ usd.rate|floatformat:"2g" }}{% else %}—{% endif %}</div>
-    <div class="sub">{% if usd %}{{ usd.get_source_display }} · {{ usd.date|date:"d M" }}{% else %}No rate yet{% endif %}{% if perms.core.add_exchangerate %} · <a href="{% url 'exchange_rate_create' %}?currency=USD">Change</a>{% endif %}</div><div class="ico ico-purple"><i class="bi bi-currency-exchange"></i></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card kpi"><h6>{{ fx_code }} → PKR (today)</h6><div class="val">{% if fx %}{{ fx.rate|floatformat:"2g" }}{% else %}—{% endif %}</div>
+    <div class="sub">{% if fx %}{{ fx.get_source_display }} · {{ fx.date|date:"d M" }}{% else %}No rate yet{% endif %}{% if perms.core.add_exchangerate %} · <a href="{% url 'exchange_rate_create' %}?currency={{ fx_code }}">Change</a>{% endif %}</div><div class="ico ico-purple"><i class="bi bi-currency-exchange"></i></div></div></div>
 </div>
 {% endif %}
 
@@ -72,14 +72,17 @@
           {% if perms.production.change_billofmaterials %}<a href="{% url 'bom_edit' bom.pk %}" class="btn btn-sm btn-outline-secondary">Edit BOM</a>{% endif %}
         </div>
       </div>
-      <div class="p-3">
+      <div class="row g-3 p-3">
+       <div class="col-sm-5"><div class="bom-photo"><img src="{{ bom.product|item_image }}" alt="{{ bom.product.name }}" width="240" height="250"></div></div>
+       <div class="col-sm-7">
         <div class="small fw-semibold mb-2">{% if bom.output_quantity == 1 %}Each {{ bom.product.name }} contains{% else %}Every {{ bom.output_quantity|qty }} {{ bom.product.get_unit_display }} contain{% endif %}</div>
         <table class="table">
           <thead><tr><th>Component</th><th class="num">Required Qty</th></tr></thead>
           <tbody>
-            {% for line in bom_lines %}<tr><td>{{ line.component.name }}</td><td class="num">{{ line.quantity|qty }} {{ line.component.get_unit_display }}</td></tr>{% endfor %}
+            {% for line in bom_lines %}<tr><td><div class="comp"><img src="{{ line.component|item_image }}" alt="" class="item-thumb" width="24" height="24" style="width:24px;height:24px">{{ line.component.name }}</div></td><td class="num">{{ line.quantity|qty }} {{ line.component.get_unit_display }}</td></tr>{% endfor %}
           </tbody>
         </table>
+       </div>
       </div>
     </div>
   </div>
@@ -93,7 +96,7 @@
           <tbody>
             {% for row in capacity.rows %}
             <tr>
-              <td>{{ row.component.name }}</td>
+              <td><div class="comp"><img src="{{ row.component|item_image }}" alt="" class="item-thumb" width="34" height="34" style="width:34px;height:34px">{{ row.component.name }}</div></td>
               <td class="num">{{ row.available|qty }} {{ row.component.get_unit_display }}<div class="small text-muted">({{ row.value|pkr }})</div></td>
               <td class="num">{{ row.per_unit|qty }} {{ row.component.get_unit_display }}</td>
               <td class="num text-ok">{{ row.max_units|qty }} {{ bom.product.get_unit_display }}</td>
@@ -122,7 +125,7 @@
       </select></form>
       <div class="btn-group btn-group-sm">
         <button type="button" class="btn btn-primary" data-cur-toggle="PKR">PKR</button>
-        <button type="button" class="btn btn-outline-secondary" data-cur-toggle="USD" {% if not usd %}disabled{% endif %}>USD</button>
+        <button type="button" class="btn btn-outline-secondary" data-cur-toggle="{{ fx_code }}" {% if not fx %}disabled title="Add a {{ fx_code }} rate first"{% endif %}>{{ fx_code }}</button>
       </div>
     </div>
   </div>
@@ -149,12 +152,12 @@
         <tbody>
           {% for row in analysis.components %}
           <tr>
-            <td>{{ row.item.name }}</td>
+            <td><div class="comp"><img src="{{ row.item|item_image }}" alt="" class="item-thumb" width="26" height="26" style="width:26px;height:26px">{{ row.item.name }}</div></td>
             <td class="num">{{ row.required|qty }} {{ row.item.get_unit_display }}</td>
-            <td class="num"><span data-cur="PKR">{{ row.required_amount|pkr }}</span><span data-cur="USD" hidden>{{ row.required_amount|convert:usd.rate|money:"USD" }}</span></td>
+            <td class="num"><span data-cur="PKR">{{ row.required_amount|pkr }}</span><span data-cur="{{ fx_code }}" hidden>{{ row.required_amount|convert:fx.rate|money:fx_code }}</span></td>
             <td class="num text-ok">{{ row.available|qty }}</td>
             <td class="num row-short text-short">{{ row.shortage|qty }}</td>
-            <td class="num row-short"><span data-cur="PKR">{{ row.shortage_amount|pkr }}</span><span data-cur="USD" hidden>{{ row.shortage_amount|convert:usd.rate|money:"USD" }}</span></td>
+            <td class="num row-short"><span data-cur="PKR">{{ row.shortage_amount|pkr }}</span><span data-cur="{{ fx_code }}" hidden>{{ row.shortage_amount|convert:fx.rate|money:fx_code }}</span></td>
             <td class="text-center">{% if row.shortage > 0 %}<span class="pill-short">Shortage</span>{% else %}<span class="pill-ok">Available</span>{% endif %}</td>
           </tr>
           {% endfor %}
@@ -164,9 +167,9 @@
 
     <div class="row g-3 mt-1">
       <div class="col-sm-6 col-xl"><div class="tot tot-blue"><small>Material Cost (PKR)</small><b>{{ analysis.required_total|pkr }}</b></div></div>
-      <div class="col-sm-6 col-xl"><div class="tot tot-blue"><small>Material Cost (USD)</small><b>{% if usd %}{{ analysis.required_total|convert:usd.rate|money:"USD" }}{% else %}—{% endif %}</b>{% if usd %}<em>(1 USD = {{ usd.rate|floatformat:"2g" }} PKR)</em>{% endif %}</div></div>
+      <div class="col-sm-6 col-xl"><div class="tot tot-blue"><small>Material Cost ({{ fx_code }})</small><b>{% if fx %}{{ analysis.required_total|convert:fx.rate|money:fx_code }}{% else %}—{% endif %}</b>{% if fx %}<em>(1 {{ fx_code }} = {{ fx.rate|floatformat:"2g" }} PKR)</em>{% endif %}</div></div>
       <div class="col-sm-6 col-xl"><div class="tot tot-red"><small>Shortage Total (PKR)</small><b>{{ analysis.shortage_total|pkr }}</b></div></div>
-      <div class="col-sm-6 col-xl"><div class="tot tot-red"><small>Shortage Total (USD)</small><b>{% if usd %}{{ analysis.shortage_total|convert:usd.rate|money:"USD" }}{% else %}—{% endif %}</b></div></div>
+      <div class="col-sm-6 col-xl"><div class="tot tot-red"><small>Shortage Total ({{ fx_code }})</small><b>{% if fx %}{{ analysis.shortage_total|convert:fx.rate|money:fx_code }}{% else %}—{% endif %}</b>{% if fx %}<em>(1 {{ fx_code }} = {{ fx.rate|floatformat:"2g" }} PKR)</em>{% endif %}</div></div>
       <div class="col-12 col-xl-3 d-flex flex-column gap-2 justify-content-center">
         {% if analysis.has_shortage and perms.purchasing.add_purchaseorder %}
         <form method="post" action="{% url 'sales_order_shortage_po' focus_order.pk %}">{% csrf_token %}

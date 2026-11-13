@@ -1,5 +1,8 @@
 {% extends "core/generic_list.html" %}
+{% load inventory_tags %}
 {% block list_actions %}
   {% if perms.inventory.adjust_stock %}<a href="{% url 'stock_adjust' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-sliders me-1"></i>Adjust / Opening Stock</a>{% endif %}
   {% if perms.inventory.transfer_stock %}<a href="{% url 'stock_transfer' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left-right me-1"></i>Transfer</a>{% endif %}
 {% endblock %}
+{% block leading_head_cells %}<th style="width:48px"></th>{% endblock %}
+{% block leading_cells %}<td><img src="{{ obj|item_image }}" alt="" class="item-thumb" width="34" height="34"></td>{% endblock %}

@@ -64,6 +64,24 @@
     }
   }
 
+  var ratesEl = document.getElementById("currency-rates");
+  var rates = ratesEl ? JSON.parse(ratesEl.textContent) : {};
+
+  // Price in the order currency: the item's own PKR/USD price, otherwise converted
+  // from it with the latest rates (PKR per unit), e.g. a EUR price from the USD export price.
+  function suggestedPrice(info, cur) {
+    if (priceMode === "cost") {
+      if (cur === "PKR") return info.cost;
+      return rates[cur] ? (num(info.cost) / num(rates[cur])).toFixed(4) : null;
+    }
+    if (priceMode !== "sale") return null;
+    if (cur === "PKR") return info.PKR;
+    if (cur === "USD") return info.USD;
+    if (!rates[cur]) return null;
+    var pkr = num(info.USD) > 0 && rates.USD ? num(info.USD) * num(rates.USD) : num(info.PKR);
+    return pkr > 0 ? (pkr / num(rates[cur])).toFixed(2) : null;
+  }
+
   function fillPrice(select) {
     var row = select.closest("tr");
     var info = prices[select.value];
@@ -72,8 +90,8 @@
     if (unit) unit.textContent = info ? info.unit : "";
     if (!info || !price || num(price.value) > 0) return;
     var cur = currencySelect ? currencySelect.value : "PKR";
-    if (priceMode === "sale") price.value = cur === "USD" ? info.USD : (cur === "PKR" ? info.PKR : "");
-    else if (priceMode === "cost" && cur === "PKR") price.value = info.cost;
+    var suggested = suggestedPrice(info, cur);
+    if (suggested !== null) price.value = suggested;
     recalc();
   }
 

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% load erp_tags %}
+{% load erp_tags inventory_tags %}
 {% block page_title %}{{ object.name }}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h2>{{ object.name }}</h2><div class="meta">{{ object.sku }} · {{ object.get_category_display }} · {{ object.get_unit_display }}{% if not object.is_active %} · <span class="text-danger">Inactive</span>{% endif %}</div></div>
+  <div class="d-flex gap-3 align-items-center"><img src="{{ object|item_image }}" alt="{{ object.name }}" class="item-photo" width="120" height="120">
+  <div><h2>{{ object.name }}</h2><div class="meta">{{ object.sku }} · {{ object.get_category_display }} · {{ object.get_unit_display }}{% if not object.is_active %} · <span class="text-danger">Inactive</span>{% endif %}</div></div></div>
   <div class="d-flex gap-2 flex-wrap">
     {% if perms.inventory.adjust_stock %}<a href="{% url 'stock_adjust' %}?item={{ object.pk }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-sliders me-1"></i>Adjust stock</a>{% endif %}
     {% if active_bom and perms.production.add_productionorder %}<a href="{% url 'production_order_create' %}?product={{ object.pk }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-gear me-1"></i>Produce</a>{% endif %}

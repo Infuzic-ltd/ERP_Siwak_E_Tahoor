@@ -6,7 +6,7 @@
 </div>
 <div class="card">
   <div class="card-body">
-    <form method="post" novalidate>
+    <form method="post" enctype="multipart/form-data" novalidate>
       {% csrf_token %}
       {% include "includes/form_fields.html" %}
       <div class="mt-4 d-flex gap-2">

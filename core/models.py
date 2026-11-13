@@ -3,6 +3,7 @@ from django.db import models
 from django.urls import reverse
 
 from .currency import BASE_CURRENCY, CURRENCY_CHOICES
+from .validators import validate_image_size
 
 
 class TimeStampedModel(models.Model):
@@ -19,6 +20,10 @@ class Company(TimeStampedModel):
     name = models.CharField(max_length=150)
     legal_name = models.CharField(max_length=200, blank=True)
     tagline = models.CharField(max_length=150, blank=True)
+    logo = models.ImageField(
+        upload_to="logos/", blank=True, validators=[validate_image_size],
+        help_text="PNG or JPG, max 2 MB. Shown in the sidebar and on printed documents.",
+    )
     ntn = models.CharField("NTN / Tax No.", max_length=50, blank=True)
     address = models.TextField(blank=True)
     city = models.CharField(max_length=80, blank=True)

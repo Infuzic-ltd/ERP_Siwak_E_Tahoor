@@ -45,4 +45,5 @@
   </div>
 </form>
 {% if item_prices %}{{ item_prices|json_script:"item-prices" }}{% endif %}
+{% if currency_rates %}{{ currency_rates|json_script:"currency-rates" }}{% endif %}
 {% endblock %}

@@ -7,6 +7,7 @@ from django.views import View
 
 from core.documents import DocumentFormView, item_price_map
 from core.exceptions import BusinessRuleError
+from core.rates import latest_rates
 from core.mixins import ActionView, ScopedDetailView, ScopedListView, ScopedPermissionMixin
 from core.tables import Column
 from core.utils import parse_date
@@ -52,7 +53,8 @@ class PurchaseOrderFormView(DocumentFormView):
 
     def get_extra_context(self):
         items = Item.objects.filter(company=self.request.company, is_active=True)
-        return {"item_prices": item_price_map(items), "price_mode": "cost"}
+        rates = {code: str(rate.rate) for code, rate in latest_rates(self.request.company).items()}
+        return {"item_prices": item_price_map(items), "price_mode": "cost", "currency_rates": rates}
 
     def after_save(self, order):
         services.recalculate_total(order)
