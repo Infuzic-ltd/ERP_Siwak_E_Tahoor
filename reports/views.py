@@ -23,6 +23,7 @@ from purchasing.models import PurchaseOrder, PurchaseOrderStatus
 from sales.models import SalesInvoice, SalesOrder, SalesOrderStatus
 from sales.services import requirement_analysis
 
+from .pdf import render_report_pdf
 from .registry import REPORTS, REPORTS_BY_SLUG
 
 ALERT_LIMIT = 5
@@ -149,11 +150,18 @@ class ReportView(CompanyRequiredMixin, View):
         if start > end:
             start, end = end, start
         result = report.build(request.company, start, end, display_currency(request))
-        if request.GET.get("export") == "csv":
+        export = request.GET.get("export")
+        if export == "csv":
             return self.csv_response(report, result, start, end)
+        if export == "pdf":
+            response = HttpResponse(render_report_pdf(request.company, report, result, start, end),
+                                    content_type="application/pdf")
+            response["Content-Disposition"] = f'attachment; filename="{report.slug}_{start}_{end}.pdf"'
+            return response
+        template = "reports/report_print.html" if request.GET.get("format") == "print" else "reports/report.html"
         return render(
             request,
-            "reports/report.html",
+            template,
             {
                 "title": report.title,
                 "report": report,

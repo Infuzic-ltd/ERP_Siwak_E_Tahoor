@@ -1,5 +1,3 @@
-import datetime
-
 from django.db import models
 from django.db.models import Q
 from django.urls import reverse
@@ -187,7 +185,7 @@ class MovementType(models.TextChoices):
 class StockMovement(CompanyScopedModel):
     """Immutable stock ledger. Positive quantity = stock in, negative = stock out."""
 
-    date = models.DateField(default=datetime.date.today)
+    date = models.DateField(default=timezone.localdate)
     item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="movements")
     warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="movements")
     batch = models.ForeignKey(Batch, on_delete=models.PROTECT, null=True, blank=True, related_name="movements")

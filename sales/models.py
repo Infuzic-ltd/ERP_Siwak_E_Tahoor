@@ -1,4 +1,3 @@
-import datetime
 from decimal import Decimal
 
 from django.db import models
@@ -39,7 +38,7 @@ class Incoterm(models.TextChoices):
 class SalesOrder(CompanyScopedModel):
     number = models.CharField(max_length=30, blank=True)
     customer = models.ForeignKey("partners.Customer", on_delete=models.PROTECT, related_name="sales_orders")
-    order_date = models.DateField(default=datetime.date.today)
+    order_date = models.DateField(default=timezone.localdate)
     expected_delivery_date = models.DateField(null=True, blank=True)
     currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, default=BASE_CURRENCY)
     exchange_rate = models.DecimalField(
@@ -132,7 +131,7 @@ class SalesOrderLine(models.Model):
 class DeliveryNote(CompanyScopedModel):
     number = models.CharField(max_length=30, blank=True)
     sales_order = models.ForeignKey(SalesOrder, on_delete=models.PROTECT, related_name="deliveries")
-    date = models.DateField(default=datetime.date.today)
+    date = models.DateField(default=timezone.localdate)
     warehouse = models.ForeignKey("inventory.Warehouse", on_delete=models.PROTECT, related_name="+")
     packages = models.PositiveIntegerField("No. of cartons/packages", default=0)
     gross_weight_kg = models.DecimalField(max_digits=12, decimal_places=3, default=0)
@@ -175,7 +174,7 @@ class SalesInvoice(PayableDocumentMixin, CompanyScopedModel):
     customer = models.ForeignKey("partners.Customer", on_delete=models.PROTECT, related_name="invoices")
     sales_order = models.ForeignKey(SalesOrder, on_delete=models.PROTECT, related_name="invoices")
     delivery = models.OneToOneField(DeliveryNote, on_delete=models.PROTECT, related_name="invoice")
-    date = models.DateField(default=datetime.date.today)
+    date = models.DateField(default=timezone.localdate)
     due_date = models.DateField()
     currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, default=BASE_CURRENCY)
     exchange_rate = models.DecimalField(max_digits=14, decimal_places=4, default=1)

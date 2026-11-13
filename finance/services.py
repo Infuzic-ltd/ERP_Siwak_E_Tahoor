@@ -1,9 +1,9 @@
 """Receivables, payables, cash and FX logic. PKR is the books currency."""
-import datetime
 from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Sum
+from django.utils import timezone
 
 from core.currency import BASE_CURRENCY, round_money, to_base
 from core.exceptions import BusinessRuleError
@@ -243,5 +243,5 @@ def account_balances(company):
 
 
 def default_statement_period(today=None):
-    today = today or datetime.date.today()
+    today = today or timezone.localdate()
     return today.replace(month=1, day=1), today

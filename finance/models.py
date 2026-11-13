@@ -1,8 +1,7 @@
-import datetime
-
 from django.db import models
 from django.db.models import Q
 from django.urls import reverse
+from django.utils import timezone
 
 from core.currency import BASE_CURRENCY, CURRENCY_CHOICES
 from core.models import CompanyScopedModel
@@ -80,7 +79,7 @@ class PaymentMethod(models.TextChoices):
 class Payment(CompanyScopedModel):
     number = models.CharField(max_length=30, blank=True)
     direction = models.CharField(max_length=3, choices=PaymentDirection.choices)
-    date = models.DateField(default=datetime.date.today)
+    date = models.DateField(default=timezone.localdate)
     customer = models.ForeignKey(
         "partners.Customer", on_delete=models.PROTECT, null=True, blank=True, related_name="payments"
     )
@@ -153,7 +152,7 @@ class ExpenseCategory(models.TextChoices):
 
 class Expense(CompanyScopedModel):
     number = models.CharField(max_length=30, blank=True)
-    date = models.DateField(default=datetime.date.today)
+    date = models.DateField(default=timezone.localdate)
     category = models.CharField(max_length=12, choices=ExpenseCategory.choices)
     description = models.CharField(max_length=255)
     paid_to = models.CharField(max_length=150, blank=True)

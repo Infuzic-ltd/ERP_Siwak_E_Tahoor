@@ -2,6 +2,7 @@ Django==6.1.2
 whitenoise==6.12.0
 tzdata==2026.5
 Pillow==13.0.0
+reportlab==5.1.0
 
 # Production extras (uncomment on the server):
 # psycopg[binary]>=3.2   # PostgreSQL driver (DB_ENGINE=postgres)

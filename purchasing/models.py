@@ -1,5 +1,3 @@
-import datetime
-
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
@@ -21,7 +19,7 @@ class PurchaseOrderStatus(models.TextChoices):
 class PurchaseOrder(CompanyScopedModel):
     number = models.CharField(max_length=30, blank=True)
     supplier = models.ForeignKey("partners.Supplier", on_delete=models.PROTECT, related_name="purchase_orders")
-    order_date = models.DateField(default=datetime.date.today)
+    order_date = models.DateField(default=timezone.localdate)
     expected_date = models.DateField(null=True, blank=True, help_text="Blank = order date + supplier lead time.")
     currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, default=BASE_CURRENCY)
     exchange_rate = models.DecimalField(
@@ -106,7 +104,7 @@ class GoodsReceipt(PayableDocumentMixin, CompanyScopedModel):
     number = models.CharField(max_length=30, blank=True)
     purchase_order = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, related_name="receipts")
     supplier = models.ForeignKey("partners.Supplier", on_delete=models.PROTECT, related_name="receipts")
-    date = models.DateField(default=datetime.date.today)
+    date = models.DateField(default=timezone.localdate)
     warehouse = models.ForeignKey("inventory.Warehouse", on_delete=models.PROTECT, related_name="+")
     supplier_invoice_no = models.CharField(max_length=60, blank=True)
     currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, default=BASE_CURRENCY)

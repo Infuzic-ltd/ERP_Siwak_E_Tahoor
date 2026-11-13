@@ -1,16 +1,47 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="page-head"><h2>{{ title }}</h2></div>
+<div class="page-head">
+  <div><h2>{{ title }}</h2><div class="meta">Every report can be printed, downloaded as PDF or exported to Excel.</div></div>
+  <input type="search" class="form-control form-control-sm" style="max-width:260px" placeholder="Find a report…" data-report-filter>
+</div>
 <div class="row g-3">
   {% for group, reports in groups.items %}
-  <div class="col-md-6 col-xl-4">
-    <div class="card h-100"><div class="card-header">{{ group }}</div>
+  <div class="col-md-6 col-xl-4" data-report-group>
+    <div class="card h-100">
+      <div class="card-header"><span><i class="bi {% if group == 'Sales' %}bi-receipt{% elif group == 'Purchasing' %}bi-cart3{% elif group == 'Inventory' %}bi-box-seam{% elif group == 'Finance' %}bi-cash-coin{% else %}bi-truck{% endif %} me-2 text-success"></i>{{ group }}</span>
+        <span class="badge rounded-pill text-bg-light">{{ reports|length }}</span></div>
       <div class="list-group list-group-flush">
-        {% for r in reports %}<a href="{% url 'report' r.slug %}" class="list-group-item list-group-item-action"><i class="bi bi-file-earmark-bar-graph me-2 text-success"></i>{{ r.title }}{% if r.description %}<div class="small text-muted ms-4">{{ r.description }}</div>{% endif %}</a>{% endfor %}
+        {% for r in reports %}
+        <div class="list-group-item d-flex align-items-start gap-2" data-report-item data-name="{{ r.title|lower }} {{ r.description|lower }}">
+          <a href="{% url 'report' r.slug %}" class="flex-grow-1 text-reset">
+            <div class="fw-semibold">{{ r.title }}</div>
+            {% if r.description %}<div class="small text-muted">{{ r.description }}</div>{% endif %}
+          </a>
+          <a href="{% url 'report' r.slug %}?format=print" target="_blank" class="btn btn-sm btn-light" title="Print"><i class="bi bi-printer"></i></a>
+          <a href="{% url 'report' r.slug %}?export=pdf" class="btn btn-sm btn-light" title="Download PDF"><i class="bi bi-file-earmark-pdf"></i></a>
+        </div>
+        {% endfor %}
       </div>
     </div>
   </div>
   {% empty %}<div class="col-12 text-muted">No reports available for your role.</div>
   {% endfor %}
 </div>
+<script>
+  (function () {
+    var input = document.querySelector("[data-report-filter]");
+    input.addEventListener("input", function () {
+      var q = input.value.trim().toLowerCase();
+      document.querySelectorAll("[data-report-group]").forEach(function (group) {
+        var visible = 0;
+        group.querySelectorAll("[data-report-item]").forEach(function (item) {
+          var match = !q || item.dataset.name.indexOf(q) !== -1;
+          item.classList.toggle("d-none", !match);
+          if (match) visible++;
+        });
+        group.classList.toggle("d-none", visible === 0);
+      });
+    });
+  })();
+</script>
 {% endblock %}

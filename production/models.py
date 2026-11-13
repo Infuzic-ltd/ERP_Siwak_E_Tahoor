@@ -1,8 +1,7 @@
-import datetime
-
 from django.db import models
 from django.db.models import Q
 from django.urls import reverse
+from django.utils import timezone
 
 from core.models import CompanyScopedModel
 from core.numbering import next_number
@@ -72,7 +71,7 @@ class ProductionOrder(CompanyScopedModel):
         "inventory.Warehouse", on_delete=models.PROTECT, related_name="+",
         help_text="Components are consumed from and finished goods put into this warehouse.",
     )
-    planned_date = models.DateField(default=datetime.date.today)
+    planned_date = models.DateField(default=timezone.localdate)
     status = models.CharField(max_length=10, choices=ProductionStatus.choices, default=ProductionStatus.DRAFT)
     completed_date = models.DateField(null=True, blank=True)
     batch = models.ForeignKey(
