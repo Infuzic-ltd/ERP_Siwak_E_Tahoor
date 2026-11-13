@@ -60,7 +60,7 @@ class PurchaseOrder(CompanyScopedModel):
 
     def save(self, *args, **kwargs):
         if not self.number:
-            self.number = next_number(self.company, "PO", "PO", on_date=self.order_date)
+            self.number = next_number(self.company, "PO", on_date=self.order_date)
         super().save(*args, **kwargs)
 
     @property
@@ -129,7 +129,7 @@ class GoodsReceipt(PayableDocumentMixin, CompanyScopedModel):
 
     def save(self, *args, **kwargs):
         if not self.number:
-            self.number = next_number(self.company, "GRN", "GRN", on_date=self.date)
+            self.number = next_number(self.company, "GRN", on_date=self.date)
         super().save(*args, **kwargs)
 
 

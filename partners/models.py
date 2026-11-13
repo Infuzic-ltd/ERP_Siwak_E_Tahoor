@@ -7,7 +7,7 @@ from core.numbering import next_number
 
 
 class Party(CompanyScopedModel):
-    code_prefix = None
+    numbering_key = None  # series key in core.numbering.DOCUMENT_TYPES
 
     code = models.CharField(max_length=20, blank=True, help_text="Auto-generated if left blank.")
     name = models.CharField(max_length=150)
@@ -33,12 +33,12 @@ class Party(CompanyScopedModel):
 
     def save(self, *args, **kwargs):
         if not self.code:
-            self.code = next_number(self.company, self.code_prefix, yearly=False)
+            self.code = next_number(self.company, self.numbering_key)
         super().save(*args, **kwargs)
 
 
 class Customer(Party):
-    code_prefix = "CUST"
+    numbering_key = "CUST"
 
     credit_limit = models.DecimalField(
         max_digits=18, decimal_places=2, default=0, help_text="In PKR. 0 means no limit."
@@ -53,7 +53,7 @@ class Customer(Party):
 
 
 class Supplier(Party):
-    code_prefix = "SUP"
+    numbering_key = "SUP"
 
     lead_time_days = models.PositiveSmallIntegerField(default=7, help_text="Typical days from PO to delivery.")
     is_international = models.BooleanField(default=False)

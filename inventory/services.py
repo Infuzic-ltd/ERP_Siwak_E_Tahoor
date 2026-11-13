@@ -133,7 +133,7 @@ def default_expiry(company, item, mfg_date):
 def get_or_create_batch(company, item, batch_no="", mfg_date=None, expiry_date=None, user=None):
     mfg_date = mfg_date or timezone.localdate()
     if not batch_no:
-        batch_no = next_number(company, "BATCH", "BT", on_date=mfg_date)
+        batch_no = next_number(company, "BATCH", on_date=mfg_date)
     batch, created = Batch.objects.get_or_create(
         company=company,
         item=item,
@@ -282,7 +282,7 @@ def movements_cost(movements):
 
 def adjust_stock(*, company, item, warehouse, quantity, movement_type, user, unit_cost=None, batch_no="",
                  mfg_date=None, expiry_date=None, note="", date=None):
-    reference = next_number(company, "ADJ", "ADJ", on_date=date)
+    reference = next_number(company, "ADJ", on_date=date)
     with transaction.atomic():
         if quantity > 0:
             batch = None
@@ -309,7 +309,7 @@ def adjust_stock(*, company, item, warehouse, quantity, movement_type, user, uni
 def transfer_stock(*, company, item, from_warehouse, to_warehouse, quantity, user, batch=None, note=""):
     if from_warehouse == to_warehouse:
         raise BusinessRuleError("Source and destination warehouse must be different.")
-    reference = next_number(company, "TRF", "TRF")
+    reference = next_number(company, "TRF")
     with transaction.atomic():
         outgoing = issue_stock(
             company=company, item=item, warehouse=from_warehouse, quantity=quantity,

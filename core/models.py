@@ -136,6 +136,24 @@ class DocumentSequence(models.Model):
         return f"{self.key}/{self.year}: {self.last_value}"
 
 
+class NumberingScheme(models.Model):
+    """A company's own format for one document series (overrides the defaults in core.numbering)."""
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="+")
+    key = models.CharField(max_length=20)
+    prefix = models.CharField(max_length=12, blank=True)
+    separator = models.CharField(max_length=2, blank=True, default="-")
+    include_year = models.BooleanField(default=True, help_text="Adds the year and restarts the count every year.")
+    padding = models.PositiveSmallIntegerField(default=4, help_text="Digits, e.g. 3 → 001.")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["company", "key"], name="uniq_numbering_scheme")]
+
+    def __str__(self):
+        return f"{self.company} {self.key}"
+
+
 class RateSource(models.TextChoices):
     MANUAL = "MANUAL", "Manual"
     API = "API", "Auto (daily fetch)"

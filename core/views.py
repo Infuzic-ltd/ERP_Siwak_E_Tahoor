@@ -4,18 +4,27 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import FormView
 
 from .currency import DISPLAY_CURRENCY_SESSION_KEY, FOREIGN_CURRENCIES, display_currency
 from .exceptions import BusinessRuleError
-from .forms import CompanySettingsForm, CompanySetupForm, CompanyUserForm, ExchangeRateEditForm, ExchangeRateForm
+from .forms import (
+    CompanySettingsForm,
+    CompanySetupForm,
+    CompanyUserForm,
+    ExchangeRateEditForm,
+    ExchangeRateForm,
+    NumberingSeriesForm,
+)
 from .mixins import PageMetaMixin, ScopedListView, ScopedPermissionMixin, ScopedUpdateView
 from .models import Company, ExchangeRate, RateSource, UserProfile
+from .numbering import DOCUMENT_TYPES, get_format, preview_next, save_series
 from .rates import fetch_market_rates, latest_rate, latest_rates, set_manual_rate, store_rates
 from .roles import ROLE_NAMES, make_company_admin
 from .tables import Column
@@ -220,6 +229,52 @@ class ExchangeRateUpdateView(ScopedUpdateView):
         # An edited rate is the user's own number; the daily auto-fetch must not overwrite it.
         form.instance.source = RateSource.MANUAL
         return super().form_valid(form)
+
+
+class NumberingListView(ScopedPermissionMixin, View):
+    """All document series with their format and the next number each will issue."""
+
+    permission_required = "core.manage_settings"
+
+    def get(self, request):
+        series = []
+        for key, doc in DOCUMENT_TYPES.items():
+            next_value, example = preview_next(request.company, key)
+            series.append({"key": key, "label": doc.label, "next_value": next_value, "example": example})
+        return render(request, "core/numbering_list.html", {"title": "Document Numbering", "series": series})
+
+
+class NumberingEditView(ScopedPermissionMixin, View):
+    permission_required = "core.manage_settings"
+    template_name = "core/numbering_form.html"
+
+    def get_doc(self, key):
+        if key not in DOCUMENT_TYPES:
+            raise Http404
+        return DOCUMENT_TYPES[key]
+
+    def render_form(self, form, doc):
+        return render(self.request, self.template_name, {"form": form, "doc": doc, "title": f"Numbering — {doc.label}"})
+
+    def get(self, request, key):
+        doc = self.get_doc(key)
+        fmt = get_format(request.company, key)
+        next_value, _ = preview_next(request.company, key)
+        form = NumberingSeriesForm(initial={
+            "prefix": fmt.prefix, "separator": fmt.separator, "include_year": fmt.include_year,
+            "padding": fmt.padding, "next_value": next_value,
+        })
+        return self.render_form(form, doc)
+
+    def post(self, request, key):
+        doc = self.get_doc(key)
+        form = NumberingSeriesForm(request.POST)
+        if not form.is_valid():
+            return self.render_form(form, doc)
+        save_series(request.company, key, **form.cleaned_data)
+        _, example = preview_next(request.company, key)
+        messages.success(request, f"{doc.label} series saved. Next number: {example}")
+        return redirect("numbering_list")
 
 
 class SetDisplayCurrencyView(ScopedPermissionMixin, View):

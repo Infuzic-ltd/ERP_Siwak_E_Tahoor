@@ -73,6 +73,7 @@
       {% if perms.core.manage_settings or perms.core.manage_users or perms.notifications.view_notificationlog %}
       <div class="nav-section">Settings</div>
       {% if perms.core.manage_settings %}<a href="{% url 'company_settings' %}" class="{% active 'company_settings' %}"><i class="bi bi-building-gear"></i>Company</a>{% endif %}
+      {% if perms.core.manage_settings %}<a href="{% url 'numbering_list' %}" class="{% active 'numbering_' %}"><i class="bi bi-123"></i>Document Numbering</a>{% endif %}
       {% if perms.core.manage_users %}<a href="{% url 'user_list' %}" class="{% active 'user_' %}"><i class="bi bi-person-gear"></i>Users &amp; Roles</a>{% endif %}
       {% if perms.notifications.view_notificationlog %}<a href="{% url 'notification_log' %}" class="{% active 'notification' %}"><i class="bi bi-whatsapp"></i>WhatsApp / Email Log</a>{% endif %}
       {% endif %}

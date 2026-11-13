@@ -86,7 +86,7 @@ class Shipment(CompanyScopedModel):
 
     def save(self, *args, **kwargs):
         if not self.number:
-            self.number = next_number(self.company, "SHP", "SHP")
+            self.number = next_number(self.company, "SHP")
         super().save(*args, **kwargs)
 
     @property

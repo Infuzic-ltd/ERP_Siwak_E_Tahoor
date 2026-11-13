@@ -11,6 +11,7 @@ from core.numbering import next_number
 from core.rates import get_rate, store_rates
 from core.testing import ErpWorld
 from core.utils import add_months
+from partners.models import Customer
 from sales.models import SalesOrder, SalesOrderLine
 from sales.services import confirm_order
 
@@ -29,7 +30,50 @@ class NumberingTests(TestCase):
         self.assertEqual(next_number(a.company, "SO", on_date=day), "SO-2026-0002")
         self.assertEqual(next_number(b.company, "SO", on_date=day), "SO-2026-0001")
         self.assertEqual(next_number(a.company, "SO", on_date=datetime.date(2027, 1, 1)), "SO-2027-0001")
-        self.assertEqual(next_number(a.company, "CUST", yearly=False), "CUST-0003")  # 2 customers in fixture
+        self.assertEqual(next_number(a.company, "CUST"), "CUST-0003")  # 2 customers in fixture
+
+
+class CustomNumberingTests(TestCase):
+    """Users set each series' format and next number; numbers stay unique."""
+
+    def setUp(self):
+        self.w = ErpWorld()
+        self.client.login(username="admin", password="pass-12345")
+
+    def save(self, key, **overrides):
+        data = {"prefix": "INV", "separator": "-", "padding": "3", "next_value": "1"}
+        data.update(overrides)
+        return self.client.post(reverse("numbering_edit", args=[key]), data)
+
+    def test_invoice_series_inv_001(self):
+        self.assertRedirects(self.save("INV"), reverse("numbering_list"))
+        self.assertEqual(next_number(self.w.company, "INV"), "INV-001")
+        self.assertEqual(next_number(self.w.company, "INV"), "INV-002")
+
+    def test_continue_from_old_system_and_custom_format(self):
+        self.save("CUST", prefix="st/c", separator="/", padding="5", next_value="500")
+        customer = Customer.objects.create(company=self.w.company, name="New buyer")
+        self.assertEqual(customer.code, "ST/C/00500")
+        self.save("SO", prefix="SO", include_year="on", padding="4", next_value="1")
+        self.assertEqual(next_number(self.w.company, "SO"), f"SO-{self.w.today.year}-0001")
+
+    def test_used_numbers_are_skipped_never_duplicated(self):
+        Customer.objects.create(company=self.w.company, name="Existing", code="C-002")
+        self.save("CUST", prefix="C", padding="3", next_value="2")
+        self.assertEqual(Customer.objects.create(company=self.w.company, name="Next").code, "C-003")
+
+    def test_other_companies_keep_their_own_series(self):
+        other = ErpWorld("Other", "other")
+        self.save("INV")
+        self.assertEqual(next_number(other.company, "INV"), f"INV-{other.today.year}-0001")
+
+    def test_invalid_input_rejected_and_permission_required(self):
+        self.assertEqual(self.save("INV", prefix="IN V").status_code, 200)  # spaces not allowed
+        self.assertEqual(self.save("INV", next_value="0").status_code, 200)
+        self.assertEqual(self.client.get(reverse("numbering_edit", args=["NOPE"])).status_code, 404)
+        ErpWorld("Sales Co", "sales_user", role="Sales")
+        self.client.login(username="sales_user", password="pass-12345")
+        self.assertEqual(self.client.get(reverse("numbering_list")).status_code, 403)
 
 
 class ExchangeRateTests(TestCase):

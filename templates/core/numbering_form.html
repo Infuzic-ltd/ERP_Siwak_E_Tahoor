@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h2>{{ title }}</h2>
+  <a href="{% url 'numbering_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
+</div>
+<div class="card" style="max-width:900px">
+  <div class="card-body">
+    <div class="note-bar mb-3">Next {{ doc.label|lower }} will be: <b><code id="number-preview" class="fs-6"></code></b></div>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Save series</button>
+        <a href="{% url 'numbering_list' %}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+  // Live preview; the same rule as core.numbering.Format.render.
+  (function () {
+    var f = function (id) { return document.getElementById(id); };
+    var year = new Date().getFullYear();
+    function render() {
+      var prefix = (f("id_prefix").value || "").toUpperCase();
+      var sep = f("id_separator").value;
+      var digits = Math.min(Math.max(parseInt(f("id_padding").value || "1", 10), 1), 10);
+      var next = String(Math.max(parseInt(f("id_next_value").value || "1", 10), 1)).padStart(digits, "0");
+      var parts = [];
+      if (prefix) parts.push(prefix);
+      if (f("id_include_year").checked) parts.push(year);
+      parts.push(next);
+      f("number-preview").textContent = parts.join(sep);
+    }
+    ["id_prefix", "id_separator", "id_include_year", "id_padding", "id_next_value"].forEach(function (id) {
+      f(id).addEventListener("input", render);
+      f(id).addEventListener("change", render);
+    });
+    render();
+  })();
+</script>
+{% endblock %}

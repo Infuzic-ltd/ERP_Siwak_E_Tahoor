@@ -130,7 +130,7 @@ class Payment(CompanyScopedModel):
     def save(self, *args, **kwargs):
         if not self.number:
             prefix = "RCV" if self.direction == PaymentDirection.IN else "PAY"
-            self.number = next_number(self.company, prefix, prefix, on_date=self.date)
+            self.number = next_number(self.company, prefix, on_date=self.date)
         super().save(*args, **kwargs)
 
     @property
@@ -180,7 +180,7 @@ class Expense(CompanyScopedModel):
 
     def save(self, *args, **kwargs):
         if not self.number:
-            self.number = next_number(self.company, "EXP", "EXP", on_date=self.date)
+            self.number = next_number(self.company, "EXP", on_date=self.date)
         super().save(*args, **kwargs)
 
 

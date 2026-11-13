@@ -131,6 +131,29 @@ class ExchangeRateEditForm(CompanyScopedModelForm):
         return validate_positive_rate(self.cleaned_data["rate"])
 
 
+class NumberingSeriesForm(BootstrapStyleMixin, forms.Form):
+    """Format and next number of one document series (e.g. invoices: INV-001)."""
+
+    prefix = forms.RegexField(
+        regex=r"^[A-Za-z0-9/_]{0,12}$", required=False, max_length=12,
+        help_text="Letters, digits, / or _ (max 12). Example: INV",
+        error_messages={"invalid": "Use only letters, digits, / or _ (no spaces)."},
+    )
+    separator = forms.ChoiceField(choices=[("-", "Dash  ( INV-001 )"), ("/", "Slash  ( INV/001 )"), ("", "None  ( INV001 )")],
+                                  required=False)
+    include_year = forms.BooleanField(required=False, label="Include year (restarts every year)")
+    padding = forms.IntegerField(label="Digits", min_value=1, max_value=10, help_text="3 → 001, 4 → 0001")
+    next_value = forms.IntegerField(label="Next number", min_value=1, max_value=99_999_999,
+                                    help_text="The next document gets this number. Numbers already used are skipped automatically.")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.apply_bootstrap()
+
+    def clean_prefix(self):
+        return self.cleaned_data["prefix"].upper()
+
+
 class CompanySetupForm(BootstrapStyleMixin, forms.Form):
     """First-run setup for a superuser who is not linked to any company."""
 

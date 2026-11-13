@@ -98,7 +98,7 @@ class ProductionOrder(CompanyScopedModel):
 
     def save(self, *args, **kwargs):
         if not self.number:
-            self.number = next_number(self.company, "PRD", "PRD", on_date=self.planned_date)
+            self.number = next_number(self.company, "PRD", on_date=self.planned_date)
         super().save(*args, **kwargs)
 
     @property

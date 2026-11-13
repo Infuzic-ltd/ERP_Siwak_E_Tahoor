@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div><h2>{{ title }}</h2><div class="meta">Every code and document number is generated automatically in series. Click Edit to set your own format.</div></div>
+</div>
+<div class="card">
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Document</th><th>Next number</th><th class="num">Counter</th><th></th></tr></thead>
+    <tbody>
+      {% for s in series %}
+      <tr>
+        <td class="fw-semibold">{{ s.label }}</td>
+        <td><code class="fs-6">{{ s.example }}</code></td>
+        <td class="num">{{ s.next_value }}</td>
+        <td class="text-end"><a href="{% url 'numbering_edit' s.key %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1"></i>Edit</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+<div class="note-bar mt-3"><i class="bi bi-info-circle me-1"></i>
+  Changing a format only affects new documents; existing numbers never change. A number that is already used is
+  skipped automatically, so duplicates cannot happen. Series with the year restart from 1 every January.
+</div>
+{% endblock %}
