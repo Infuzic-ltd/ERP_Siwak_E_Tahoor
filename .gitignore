@@ -6,3 +6,6 @@ staticfiles/
 media/
 .env
 *.log
+.vercel
+.env*
+!.env.example

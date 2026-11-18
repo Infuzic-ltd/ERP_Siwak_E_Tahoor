@@ -89,8 +89,9 @@ Meta only delivers free-form text inside the 24-hour customer-service window. Fo
 
 - `DJANGO_DEBUG=False`, a long random `DJANGO_SECRET_KEY`, and correct `DJANGO_ALLOWED_HOSTS`,
   `DJANGO_CSRF_TRUSTED_ORIGINS` and `SITE_URL` (used in tracking links).
-- **Use PostgreSQL** (`DB_ENGINE=postgres` and `pip install "psycopg[binary]"`). Row locking (`SELECT … FOR UPDATE`)
-  prevents overselling and duplicate document numbers under concurrent use; SQLite serialises writes instead.
+- **Use PostgreSQL**: set `DATABASE_URL` to the Neon connection string (pooled `-pooler` host, keep
+  `?sslmode=require`), then `python manage.py migrate`. Row locking (`SELECT … FOR UPDATE`) prevents
+  overselling and duplicate document numbers under concurrent use; SQLite serialises writes instead.
 - `python manage.py collectstatic`, then serve with gunicorn (Linux) or waitress (Windows) behind HTTPS.
 - Configure SMTP (`EMAIL_*`) and schedule the two commands above.
 - Create a Django superuser (`createsuperuser`) only for the platform operator. `/admin/` sees all companies.

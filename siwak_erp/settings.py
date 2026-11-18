@@ -6,6 +6,7 @@ All deployment-specific values come from environment variables (or a local
 """
 import os
 from pathlib import Path
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -45,8 +46,22 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
+# On Vercel, trust the deployment's own *.vercel.app domains automatically.
+ON_VERCEL = env_bool("VERCEL")
+VERCEL_HOSTS = [
+    host
+    for host in (env("VERCEL_PROJECT_PRODUCTION_URL"), env("VERCEL_BRANCH_URL"), env("VERCEL_URL"))
+    if host
+]
+if ON_VERCEL:
+    ALLOWED_HOSTS += VERCEL_HOSTS
+    CSRF_TRUSTED_ORIGINS += [f"https://{host}" for host in VERCEL_HOSTS]
+
 # Public base URL used in WhatsApp/email links (e.g. shipment tracking).
-SITE_URL = env("SITE_URL", "http://127.0.0.1:8000").rstrip("/")
+SITE_URL = env(
+    "SITE_URL",
+    f"https://{VERCEL_HOSTS[0]}" if ON_VERCEL and VERCEL_HOSTS else "http://127.0.0.1:8000",
+).rstrip("/")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -101,8 +116,30 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "siwak_erp.wsgi.application"
 
-# Database: SQLite for local development, PostgreSQL in production.
-if env("DB_ENGINE", "sqlite") == "postgres":
+def _postgres_from_url(url):
+    """Build a Django DB config from a postgres:// URL (e.g. Neon's connection string).
+
+    Query parameters such as ``sslmode=require`` and ``channel_binding=require``
+    are passed through to libpq as connection options.
+    """
+    parts = urlsplit(url)
+    if parts.scheme not in ("postgres", "postgresql"):
+        raise RuntimeError("DATABASE_URL must start with postgres:// or postgresql://")
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": unquote(parts.path.lstrip("/")),
+        "USER": unquote(parts.username or ""),
+        "PASSWORD": unquote(parts.password or ""),
+        "HOST": parts.hostname or "",
+        "PORT": str(parts.port or ""),
+        "OPTIONS": dict(parse_qsl(parts.query)),
+    }
+
+
+# Database: PostgreSQL via DATABASE_URL (Neon) or DB_* variables; SQLite otherwise.
+if env("DATABASE_URL"):
+    DATABASES = {"default": _postgres_from_url(env("DATABASE_URL"))}
+elif env("DB_ENGINE", "sqlite") == "postgres":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -111,7 +148,7 @@ if env("DB_ENGINE", "sqlite") == "postgres":
             "PASSWORD": env("DB_PASSWORD"),
             "HOST": env("DB_HOST", "localhost"),
             "PORT": env("DB_PORT", "5432"),
-            "CONN_MAX_AGE": 60,
+            "OPTIONS": {"sslmode": env("DB_SSLMODE", "prefer")},
         }
     }
 else:
@@ -121,6 +158,19 @@ else:
             "NAME": BASE_DIR / "db.sqlite3",
         }
     }
+
+if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
+    DATABASES["default"].update(
+        {
+            # Reuse connections, but check them first: Neon suspends idle compute
+            # and drops open connections.
+            "CONN_MAX_AGE": int(env("DB_CONN_MAX_AGE", "60")),
+            "CONN_HEALTH_CHECKS": True,
+            # Neon's "-pooler" host runs PgBouncer in transaction mode, which
+            # cannot keep server-side cursors open between transactions.
+            "DISABLE_SERVER_SIDE_CURSORS": True,
+        }
+    )
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -151,12 +201,15 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {
         "BACKEND": (
+            # Vercel has no collectstatic step: WhiteNoise serves files straight
+            # from the app's static folders instead (see WHITENOISE_USE_FINDERS).
             "django.contrib.staticfiles.storage.StaticFilesStorage"
-            if DEBUG
+            if DEBUG or ON_VERCEL
             else "whitenoise.storage.CompressedManifestStaticFilesStorage"
         )
     },
 }
+WHITENOISE_USE_FINDERS = ON_VERCEL
 
 # Email (console backend in development prints mails to the terminal).
 EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
